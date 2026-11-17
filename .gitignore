@@ -1,0 +1,23 @@
+# Dữ liệu: ViReCAX cấm phát tán lại, không bao giờ commit
+/data/
+*.csv
+!reports/registry.csv
+!runs/**/versions.csv
+
+# Checkpoint mô hình
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+
+# Python, môi trường
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Hệ điều hành, editor
+.DS_Store
+.vscode/
+.idea/

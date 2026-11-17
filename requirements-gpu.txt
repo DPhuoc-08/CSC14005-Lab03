@@ -1,0 +1,4 @@
+# GPU (Kaggle đã có sẵn torch). Cài thêm: pip install -r requirements.txt -r requirements-gpu.txt
+-r requirements.txt
+torch>=2.2
+transformers>=4.40,<5
