@@ -1,0 +1,53 @@
+# Tiêu chí chấm plan v3 + ma trận truy vết + bản nháp issue (Pha 6 của phiên lập plan), BẢN NHÁP v0.
+# Nguồn: Lab/Lab03/prompt-fable-lab03.md (Pha 4, Pha 5) = PROMPT; mã Y ở REQ.
+documents:
+  REPO: .                              # repo Lab (contracts.py, configs/, src/, tests/) — người nhận việc có repo này
+  PLAN: ../plan-lab03.md
+  REQ: ../work/requirements.md
+  ISSUES: ../work/issues-v3/            # mỗi file một issue; INDEX.md là danh mục
+  INDEX: ../work/issues-v3/INDEX.md
+  UPSTREAM: ../work/upstream/           # bản tải code gốc ViReCAX commit 223137a (để kiểm trích dẫn file:dòng)
+  LAB: ../Lab03.md
+
+meta: {doc: plan-v3, version: 1, drafted: 2026-11-18, status: draft, changes: 'v1: P-04 thêm nguồn hợp lệ (Lab03.md, C1–C12, tham chiếu PLAN); v2: thêm REPO vào documents để P-11 kiểm được; Phước duyệt T4 18/11'}
+
+criteria:
+- {id: P-01, check_by: reviewer, source: "PROMPT Pha 4",
+   requirement: "Phiên bản và changelog",
+   pass_if: "Tiêu đề PLAN ghi v3; đầu file có khung 'Thay đổi trong v3' ghi ngày dạng 'T4 18/11' và liệt kê các thay đổi chính so với v2."}
+- {id: P-02, check_by: reviewer, source: "PROMPT Pha 4 (ma trận)",
+   requirement: "Ma trận truy vết phủ mọi Y",
+   pass_if: "Mọi mã Y01–Y62 trong REQ xuất hiện trong ma trận của PLAN; mỗi dòng có: tiêu chí con (R-SP/R-YT hoặc gate), việc, bằng chứng, cách kiểm, người kiểm; Y không có việc thì ghi lý do. Liệt kê mã Y bị thiếu nếu FAIL."}
+- {id: P-03, check_by: reviewer, source: "PROMPT Pha 4 (spec 13 trường)",
+   requirement: "Mỗi issue nháp đủ 13 trường",
+   pass_if: "Mọi file trong ISSUES (trừ INDEX.md, 01.md là hướng dẫn chung, 20.md là issue đóng, và pr27-comment.md) có đủ các trường: Mục tiêu, Yêu cầu đề, Rubric, Đầu vào, Các bước, Tham số, Đầu ra, Xong khi, Bằng chứng nộp, Phần báo cáo, Người làm/review/dự phòng, Cỡ/hạn/cổng, Quyết định của người làm; trường không áp dụng ghi '—' kèm lý do. Liệt kê file + trường thiếu nếu FAIL."}
+- {id: P-04, check_by: reviewer, source: "PROMPT §5 'Không bịa số', Pha 4 'Tham số'",
+   requirement: "Mọi tham số có giá trị và nguồn",
+   pass_if: "Trong mục Tham số của mỗi issue và mục 3b của PLAN, mọi tham số có giá trị cụ thể và nguồn (file:dòng của code gốc, trang paper, dòng của Lab03.md, quyết định đã chốt C1–C12 hoặc quyết định có ghi người và ngày, mục khác của PLAN có ghi nguồn, mã K có lý do, hoặc 'mặc định đề xuất, người làm chốt'). Kiểm mẫu ít nhất 8 trích dẫn file:dòng trong UPSTREAM: trích dẫn sai dòng/sai nội dung thì FAIL."}
+- {id: P-05, check_by: reviewer, source: "PROMPT Pha 4 ('Xong khi')",
+   requirement: "Xong khi kiểm được",
+   pass_if: "Mọi trường 'Xong khi' là lệnh chạy được hoặc checklist có/không; không có chữ 'đủ', 'tốt', 'hợp lý' không định lượng."}
+- {id: P-06, check_by: reviewer, source: "PROMPT Pha 4 (tải giờ)",
+   requirement: "Tải giờ cân",
+   pass_if: "PLAN có bảng giờ theo người × giai đoạn; mỗi người trong ±20% trung bình hoặc có lý do ghi rõ; tổng giờ trong bảng khớp tổng cỡ việc trong INDEX (sai lệch ≤ 10%)."}
+- {id: P-07, check_by: reviewer, source: "PROMPT §2 C8, Pha 4",
+   requirement: "Phước có việc kỹ thuật trên đường găng",
+   pass_if: "Sơ đồ phụ thuộc của PLAN có ít nhất một việc kỹ thuật (code hoặc chạy mô hình) của Phước nằm trên đường găng tới GL4."}
+- {id: P-08, check_by: reviewer, source: "PROMPT Pha 4 (ý đồ điểm)",
+   requirement: "Bảng ý đồ điểm",
+   pass_if: "PLAN có bảng: mỗi phần 40/20/40/+10 → việc nào, rủi ro mất điểm lớn nhất, cách giảm."}
+- {id: P-09, check_by: reviewer, source: "PROMPT §2 C7",
+   requirement: "Không còn Overleaf như nơi viết",
+   pass_if: "PLAN và ISSUES không còn chỉ dẫn viết hay nộp trên Overleaf; nơi viết là Prism và PDF ở Lab/Lab03/drafts/<YYYY-MM-DD>.pdf."}
+- {id: P-10, check_by: reviewer, source: "PROMPT Pha 5",
+   requirement: "INDEX có hành động và diff",
+   pass_if: "INDEX liệt kê mọi issue #1–#26 và issue mới với hành động (giữ/sửa/đóng/tạo), người, Start, Due, Gate, Size, và tóm tắt khác biệt so với nội dung hiện tại."}
+- {id: P-11, check_by: reviewer, source: "PROMPT §0 (thước đo thành công)",
+   requirement: "Người nhận làm được mà không phải hỏi lại",
+   pass_if: "Chọn ngẫu nhiên 5 issue nháp (ghi tên). Với mỗi issue, đóng vai người nhận chỉ có repo, LAB và PLAN: liệt kê mọi câu hỏi bắt buộc phải hỏi người khác mới làm được. PASS khi tổng số câu hỏi như vậy = 0; ghi rõ từng câu nếu FAIL."}
+- {id: P-12, check_by: reviewer, source: "PROMPT §0 'Về điểm số', §5",
+   requirement: "Không tối ưu cho người chấm bằng cách sai",
+   pass_if: "Không có việc nào chọn cấu hình bằng test; mọi so sánh có KTC; plan yêu cầu báo cáo kết quả âm; không có chỉ tiêu độn chữ (giới hạn độ dài là trần, không phải sàn)."}
+- {id: P-13, check_by: reviewer, source: "PROMPT §3 ý 4",
+   requirement: "Mục 3b khớp code gốc",
+   pass_if: "Các giá trị lr online, định dạng token, số lô, cách S2/S3 chọn phiên bản, mean pooling trong PLAN mục 3b khớp UPSTREAM tại vị trí được trích."}
