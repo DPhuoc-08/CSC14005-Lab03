@@ -32,9 +32,11 @@ def stream_training():
 def data_roots(tmp_path, monkeypatch):
     """Keep all synthetic exports outside the real data/ and streams/ locations."""
     from lab03 import contracts
+    from lab03.data import manifest
 
     monkeypatch.setattr(contracts, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(contracts, "STREAMS_DIR", tmp_path / "streams")
+    monkeypatch.setattr(manifest, "MANIFESTS_DIR", tmp_path / "manifests")
     return contracts.DATA_DIR, contracts.STREAMS_DIR
 
 

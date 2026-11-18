@@ -80,8 +80,9 @@ aliases for one field is rejected. Field order follows `baseline/utils.py`:
 
 `năm sinh` and `tuổi` do not occur in the public raw sample header; if absent,
 their values are empty. Other feature columns and `label` are required. Empty
-cells become empty strings, while literal `NA` is retained. Feature values are
-lowercased, entities decoded, HTML and emoji removed, and whitespace collapsed.
+cells become empty strings, while literal `NA` is retained. Feature values pass
+through NFC → entity decoding and HTML removal → emoji removal → lowercasing
+→ whitespace collapse, in that order.
 Block HTML tags introduce spaces; inline tags preserve adjoining punctuation.
 Script/style contents are removed. Emoji sequences (including skin tones, ZWJ,
 flags and keycaps) are replaced with spaces using `emoji`, rather than deleting
@@ -117,24 +118,42 @@ No rows are dropped or reordered. The export writes:
 Generation uses only training IDs and labels:
 
 ```bash
-# Set N_BATCHES explicitly to the agreed positive integer before running.
-PYTHONPATH=src .venv/bin/python -m lab03.data.stream --dataset virecax --n-batches "${N_BATCHES:?Set N_BATCHES explicitly; paper reproduction value is pending issue 7}" --seeds 0 1 2
+PYTHONPATH=src .venv/bin/python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
 ```
 
-This produces `streams/virecax_seed0.json`, `virecax_seed1.json`,
-`virecax_seed2.json` via `Stream.save()`. `--n-batches` has no default: issue #7
-has not supplied the reproduction value. Do not substitute a trigger batch size
-or an arbitrary paper default. The initialization size is `floor(0.2 * N)`;
+This produces `streams/virecax_seed{0,1,2}.json` via `Stream.save()`.
+`--batch-size` defaults to 128. The initialization size is `floor(0.2 * N)`;
 scikit-learn selects it with label stratification and integer `random_state=seed`.
-NumPy's local `default_rng(seed)` shuffles the remainder, then `array_split`
-creates exactly `n_batches` nonempty batches, with sizes differing by at most one
-(larger batches first). There is no stratification within individual batches.
-Every training ID appears exactly once across initialization and batches.
+NumPy's local `default_rng(seed)` shuffles the remainder. The first
+`floor(n_stream / batch_size)` complete batches are retained and the remaining
+IDs discarded. There is no stratification within individual batches. Retained
+IDs are unique and disjoint from initialization; zero complete batches are valid.
+For 8,437 training rows this gives 1,687 init IDs, 52 batches of 128, and 94
+discarded IDs, for each seed 0/1/2.
 At least two examples per class and room for each class on both sides are
 required; allocation that rounds out a rare class is rejected explicitly.
-Seeds must be integers in `[0, 2**32)`; invalid fractions and batch counts fail.
+Seeds must be integers in `[0, 2**32)`; invalid fractions and batch sizes fail.
 Reproducibility requires the same input row order and dependency versions;
 record the resolved versions with each real experiment.
+
+Both build and stream write `manifests/virecax.json`. It records `dataset`,
+`upstream_commit` (`223137a`, supplied by issue #3), `lab_commit` (the current Git
+HEAD, which does not include uncommitted changes), `files`, `label_counts`, and
+`stream` (`init`, `batch_size`, `n_batches`, `dropped`, `seeds`). Counts come from
+the inputs. Build records all split label counts with string numeric label keys,
+source CSV hashes, optional source label mapping, and exported file hashes.
+File keys use `raw/<filename>` for private inputs and repository-relative names
+for outputs. Each file has SHA-256 and `rows`: CSV/parquet records, label-name
+entries for labels.json, or retained IDs (init plus batches) for stream JSON.
+
+Build records default stream dimensions with `seeds: []`; it does not generate
+streams. Stream preserves build provenance without opening test labels and adds
+actual generated seeds and stream file metadata. Repeated runs accumulate seeds
+for the same dimensions; changing batch size resets the recorded stream files
+and seeds. Older files on disk are not claimed by that manifest. Rebuilding
+resets provenance and generated-seed metadata. A train-only stream invocation
+without a build manifest records only training provenance; use build first for
+all split/source metadata. Changed training hashes require rebuilding first.
 
 ### Provenance and limits
 
@@ -152,8 +171,8 @@ Upstream was checked on **2026-11-18**, default branch **master**:
   signed User Agreement required for full-data access. The code's MIT license
   does not establish permission to redistribute the dataset.
 
-An immutable upstream commit, the public loader and the restricted distribution's
-schema could not be retrieved in this environment. The supported adapter layout above is
+Issue #3 supplies upstream commit `223137a`; the restricted distribution's
+schema and public loader have not been verified in this environment. The supported adapter layout above is
 explicit; check it against the authorized delivery before claiming reproduction.
 Compared with upstream, we select features by names instead of dataframe order,
 use empty values for missing cells/absent optional age fields, and use a standard
@@ -165,9 +184,8 @@ project P0 and must not import ViJobGuard code; this implementation is independe
 Other P0 details are unavailable, so no further differences are asserted.
 Tests use only invented data in temporary directories. **No real ViReCAX parquet
 or stream files have been generated, and Table 16 has not been reproduced.**
-Real export is blocked on authorized original files; reproduction streams also
-depend on the agreed `n_batches` from #7. These are data/experiment dependencies,
-not blockers for implementing and synthetically verifying the adapter.
+Real CSV delivery, export, artifact commits and issue receipt comments are outside
+this scoped implementation. They do not block synthetic implementation review.
 
 ## Layout
 

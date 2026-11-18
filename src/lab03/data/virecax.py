@@ -10,6 +10,7 @@ import argparse
 import csv
 import html
 import json
+import unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -17,6 +18,7 @@ import emoji
 import pandas as pd
 
 from lab03 import contracts
+from lab03.data import manifest
 
 # Select by column name, never by the caller's dataframe column order.
 FIELDS = (
@@ -63,12 +65,12 @@ class _HTMLText(HTMLParser):
 
 
 def preprocess_value(value: object) -> str:
-    """Lowercase values, decode entities, strip HTML/emoji and normalize whitespace."""
+    """Apply NFC, decode entities, strip HTML/emoji, lowercase and collapse whitespace."""
     if value is None or pd.isna(value):
         return ""
     parser = _HTMLText()
     # Decode before parsing so entity-encoded tags are removed as well.
-    parser.feed(html.unescape(str(value)))
+    parser.feed(html.unescape(unicodedata.normalize("NFC", str(value))))
     parser.close()
     text = emoji.replace_emoji(html.unescape("".join(parser.parts)), replace=" ")
     return " ".join(text.lower().split())
@@ -149,6 +151,7 @@ def build(raw_dir: Path) -> None:
     all_ids = pd.concat([frame["id"] for frame in frames.values()], ignore_index=True)
     if all_ids.duplicated().any():
         raise ValueError("Original splits contain overlapping ids")
+    provenance = manifest.for_build(raw_dir, frames)
     test_labels = frames["test"][["id", "label"]].copy()
     frames["test"] = frames["test"][list(contracts.TEST_COLUMNS)]
     splits = contracts.Splits("virecax", **frames, label_names=list(LABEL_NAMES))
@@ -160,6 +163,11 @@ def build(raw_dir: Path) -> None:
         frame.to_parquet(output / f"{split}.parquet", index=False)
     test_labels.to_parquet(output / contracts.TEST_LABELS_FILE, index=False)
     (output / "labels.json").write_text(json.dumps(list(LABEL_NAMES)) + "\n", encoding="utf-8")
+    for name, rows in [(f"{split}.parquet", len(frame)) for split, frame in frames.items()] + [
+        (contracts.TEST_LABELS_FILE, len(test_labels)), ("labels.json", len(LABEL_NAMES))
+    ]:
+        provenance["files"][f"data/virecax/{name}"] = manifest.file_metadata(output / name, rows)
+    manifest.write(provenance)
 
 
 def main(argv: list[str] | None = None) -> None:

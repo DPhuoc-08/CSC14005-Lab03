@@ -1,12 +1,15 @@
 """All rows and text in these tests are invented, never copied from ViReCAX."""
+import hashlib
 import json
+import subprocess
+import unicodedata
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from lab03 import contracts
-from lab03.data import stream, virecax
+from lab03.data import manifest, stream, virecax
 from lab03.data.virecax import build, preprocess_value
 
 
@@ -20,6 +23,7 @@ from lab03.data.virecax import build, preprocess_value
     ("< 1 NĂM; > 18 TUỔI / A+B @ #", "< 1 năm; > 18 tuổi / a+b @ #"),
     ("  A\n\tB\u00a0C  ", "a b c"), (None, ""), (np.nan, ""), (pd.NA, ""),
     ("NA", "na"), (20, "20"),
+    (unicodedata.normalize("NFD", "<p>TIẾNG VIỆT</p> 🔥"), "tiếng việt"),
 ])
 def test_preprocessing(raw, expected):
     assert preprocess_value(raw) == expected
@@ -185,9 +189,55 @@ def test_missing_file_and_cli_error(original_csvs, data_roots, capsys):
 def test_cli_export_then_generate_streams(original_csvs, data_roots):
     raw, _ = original_csvs
     virecax.main(["--raw-dir", str(raw)])
-    stream.main(["--dataset", "virecax", "--n-batches", "4", "--seeds", "0", "1", "2"])
+    stream.main(["--dataset", "virecax", "--batch-size", "5", "--seeds", "0", "1", "2"])
     splits = contracts.Splits.load("virecax")
     for seed in (0, 1, 2):
         result = contracts.Stream.load(data_roots[1] / f"virecax_seed{seed}.json")
         assert len(result.init) == 6 and len(result.batches) == 4
-        assert set(result.init + sum(result.batches, [])) == set(splits.train.id)
+        flat = result.init + sum(result.batches, [])
+        assert all(len(batch) == 5 for batch in result.batches)
+        assert set(flat).issubset(splits.train.id)
+        assert len(set(splits.train.id) - set(flat)) == 4
+
+
+def test_build_and_stream_manifest_provenance(original_csvs, data_roots):
+    raw, frames = original_csvs
+    build(raw)
+    path = manifest.MANIFESTS_DIR / "virecax.json"
+    built = json.loads(path.read_text())
+    assert set(built) == {"dataset", "upstream_commit", "lab_commit", "files", "label_counts", "stream"}
+    assert built["dataset"] == "virecax" and built["upstream_commit"] == "223137a"
+    assert built["lab_commit"] == subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=contracts.ROOT, text=True).strip()
+    assert built["stream"] == {"init": 6, "batch_size": 128, "n_batches": 0,
+                               "dropped": 24, "seeds": []}
+    for split, frame in frames.items():
+        assert built["label_counts"][split] == {str(i): len(frame) // 3 for i in range(3)}
+    for name, metadata in built["files"].items():
+        file = raw / name.removeprefix("raw/") if name.startswith("raw/") else data_roots[0].parent / name
+        assert metadata["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
+        expected_rows = (3 if name.endswith("labels.json") else
+                         9 if name.endswith("test_labels.parquet") else
+                         len(frames[file.stem]))
+        assert metadata["rows"] == expected_rows
+
+    # Stream generation must preserve test-label metadata without reopening the file.
+    labels = data_roots[0] / "virecax/test_labels.parquet"
+    labels.rename(labels.with_suffix(".locked"))
+    stream.main(["--dataset", "virecax", "--batch-size", "5", "--seeds", "0", "1"])
+    stream.main(["--dataset", "virecax", "--batch-size", "5", "--seeds", "2"])
+    updated = json.loads(path.read_text())
+    assert updated["stream"] == {"init": 6, "batch_size": 5, "n_batches": 4,
+                                 "dropped": 4, "seeds": [0, 1, 2]}
+    assert updated["label_counts"] == built["label_counts"]
+    assert all(updated["files"][name] == metadata for name, metadata in built["files"].items())
+    for seed in range(3):
+        file = data_roots[1] / f"virecax_seed{seed}.json"
+        assert updated["files"][f"streams/{file.name}"] == {
+            "sha256": hashlib.sha256(file.read_bytes()).hexdigest(), "rows": 26}
+    # Changing batch size starts a new generated-seed set; stale files are not claimed.
+    stream.main(["--dataset", "virecax", "--seeds", "0"])
+    default = json.loads(path.read_text())
+    assert default["stream"] == built["stream"] | {"seeds": [0]}
+    assert {key for key in default["files"] if key.startswith("streams/")} == {
+        "streams/virecax_seed0.json"}
