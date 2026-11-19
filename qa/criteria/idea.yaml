@@ -18,15 +18,15 @@ documents:
 #   - check_by: reviewer = người chấm đọc và trích; script = kiểm bằng lệnh (ghi lệnh và output vào `checked`).
 #   - Không đủ thông tin thì UNVERIFIED. UNVERIFIED không bao giờ tính là PASS.
 
-meta: {doc: R-YT, version: 0, drafted: 2026-11-18, status: draft, approved_by_user: null, frozen: null}
+meta: {doc: R-YT, version: 1, drafted: 2026-11-18, revised: 2026-11-19, status: draft, approved_by_user: null, frozen: null}
 
 criteria:
 - {id: YT-01, check_by: reviewer, source: "Y37 (l.128)",
    requirement: "Hạn chế được chỉ ra có bằng chứng",
-   pass_if: "PROP nêu một hạn chế cụ thể của S1/S2/S3 và dẫn ít nhất một bằng chứng có vị trí: trang/bảng của paper, file:dòng của code gốc ViReCAX, hoặc số đo từ runs/ của mô hình giả (run_id + cột). Lời khẳng định chung chung không có vị trí thì FAIL."}
+   pass_if: "PROP nêu một hạn chế cụ thể của S1/S2/S3 và dẫn ít nhất một bằng chứng có vị trí: trang/bảng của paper, file:dòng của code gốc ViReCAX, hoặc số đo từ runs/ của mô hình giả (run_id + cột). Lời khẳng định chung chung không có vị trí thì FAIL. Người chấm chỉ kiểm bằng chứng có vị trí cụ thể, không bắt buộc mở file ngoài `documents`; số đo dẫn từ DUMMY_RUNS thì đối chiếu với file trong DUMMY_RUNS."}
 - {id: YT-02, check_by: reviewer, source: "Y38 (l.130)",
    requirement: "Giả thuyết kiểm chứng được, có dự đoán hướng",
-   pass_if: "PROP có một câu giả thuyết dạng 'thay đổi X sẽ làm độ đo M tăng/giảm so với nền B vì cơ chế C', và cột `prediction` của dòng REGISTRY tương ứng ghi hướng (tăng/giảm/không đổi) cho từng độ đo chính và phụ."}
+   pass_if: "PROP có một câu giả thuyết dạng 'thay đổi X sẽ làm độ đo M tăng/giảm so với nền B vì cơ chế C', và cột `prediction` của dòng REGISTRY tương ứng ghi hướng (tăng/giảm/không đổi) cho từng độ đo sau: độ đo chính (Macro F1 test của mô hình phục vụ sau lô cuối) và mọi độ đo phụ của #13: độ dao động theo phiên bản, F1 trung bình theo thời gian, giây/lần cập nhật, và ECE nếu ứng viên là EMA. Thiếu hướng cho một độ đo trong danh sách thì FAIL."}
 - {id: YT-03, check_by: reviewer, source: "Y38 (l.130); diễn giải nội bộ",
    requirement: "Dẫn nguồn gốc phương pháp",
    pass_if: "PROP trích ít nhất một công trình gốc của phương pháp (tác giả, năm, venue hoặc DOI/arXiv) và nói rõ nhóm lấy phần nào, đổi phần nào."}
@@ -35,10 +35,10 @@ criteria:
    pass_if: "Thay đổi là một cơ chế mới trong quy trình học (ví dụ thêm bộ nhớ mẫu cũ, đổi cách chọn mô hình phục vụ), không chỉ đổi giá trị của một tham số có sẵn trong code gốc (lr, epoch, batch, M, max length). PROP có câu giải thích vì sao."}
 - {id: YT-05, check_by: reviewer, source: "Y40 (l.137)",
    requirement: "So sánh công bằng, nền chọn trước",
-   pass_if: "PROP và REGISTRY ghi: (a) nền so sánh chính (chiến lược + số epoch E) và luật chọn nền chỉ dùng dev; (b) cùng 3 seed {0,1,2}, cùng luồng streams/<ds>_seed<k>.json, cùng embedding cache; (c) chi phí huấn luyện được đo (giây/lần cập nhật) và nêu chênh lệch ngân sách nếu có. Thiếu một trong ba thì FAIL."}
+   pass_if: "PROP và REGISTRY, đọc gộp (mỗi ý có ở ít nhất một trong hai), ghi: (a) nền so sánh chính (chiến lược + số epoch E) và luật chọn nền chỉ dùng dev; (b) cùng 3 seed {0,1,2}, cùng luồng streams/<ds>_seed<k>.json, cùng embedding cache; (c) chi phí huấn luyện được đo (giây/lần cập nhật) và nêu chênh lệch ngân sách nếu có. Ngoài ra cột `baseline` của dòng REGISTRY phải ghi nền chính khớp với PROP. Thiếu một trong ba ý, hoặc `baseline` rỗng hay lệch PROP, thì FAIL."}
 - {id: YT-06, check_by: script, source: "Y40, Y41; diễn giải nội bộ (đăng ký trước)",
    requirement: "Chỉ số thành công và ngưỡng đăng ký trước khi chạy",
-   pass_if: "REGISTRY có dòng cho ứng viên với `primary_metric` và `success_rule` không rỗng; `git log --format=%cI -1 -- reports/registry.csv` tại commit thêm dòng đó SỚM HƠN commit đầu tiên thêm bất kỳ runs/<id>/ nào có learner khác `dummy` và strategy là ứng viên. Ghi lệnh và output vào `checked`."}
+   pass_if: "Cả ba điều: (1) REGISTRY có dòng `id` = ứng viên với `primary_metric` và `success_rule` không rỗng; (2) dòng đó đã nằm trong lịch sử git: `git log --format='%H %cI' -G'^[^,]*,[^,]*,<candidate>,' -- reports/registry.csv` (khớp cột `id`, cột thứ 3) ra ít nhất một commit (REGISTRY chưa commit hoặc nằm ngoài repo thì FAIL: chưa đăng ký); (3) với mọi thư mục runs/<id>/ có `config.yaml` ghi `learner` khác `dummy` và `strategy` = ứng viên: commit đầu tiên thêm thư mục đó (`git log --diff-filter=A --format='%H %cI' -- runs/<id>/config.yaml | tail -1`) muộn hơn commit ở (2). Chưa có thư mục nào như vậy (trường hợp thường gặp, vì R-YT chấm trước khi chạy thật) thì (3) đạt. Ghi mọi lệnh và output vào `checked`."}
 - {id: YT-07, check_by: reviewer, source: "Y40 (l.137); diễn giải nội bộ",
    requirement: "Có kế hoạch ablation",
    pass_if: "PROP liệt kê ablation: ít nhất một biến của cơ chế với ≥ 3 giá trị, chọn trên dev, và một biến thể 'tắt cơ chế' (tương đương nền) để tách tác dụng."}
@@ -47,7 +47,7 @@ criteria:
    pass_if: "PROP nói trước sẽ báo cáo thế nào nếu KTC chứa 0 hoặc kết quả xấu đi (không bỏ ứng viên khỏi báo cáo, phân tích nguyên nhân bằng đường F1 theo phiên bản hoặc ECE)."}
 - {id: YT-09, check_by: reviewer, source: "PLAN mục 1 (ngân sách); diễn giải nội bộ",
    requirement: "Chạy được trong ngân sách",
-   pass_if: "PROP ước tính số lần chạy (cấu hình × seed × dataset, kể cả ablation) và thời gian CPU mỗi lần, dựa trên số đo thật của mô hình giả hoặc của lần chạy thử L-M1b (dẫn run_id), và tổng ≤ 6 giờ CPU."}
+   pass_if: "PROP ước tính số lần chạy (cấu hình × seed × dataset, kể cả ablation) và thời gian CPU mỗi lần, dựa trên số đo thật của mô hình giả hoặc của lần chạy thử L-M1b (dẫn run_id có trong DUMMY_RUNS, kèm cột `train_sec`), và tổng ≤ 6 giờ CPU. Ước tính không dẫn run_id, hoặc run_id không có trong DUMMY_RUNS, thì FAIL (không phải UNVERIFIED): đề xuất phải viết sau khi đã có số đo."}
 - {id: YT-10, check_by: reviewer, source: "Y39 (l.135)",
    requirement: "Mô tả được khác biệt so với bản gốc",
    pass_if: "PROP có giả mã hoặc danh sách bước của chiến lược cải tiến đặt cạnh chiến lược nền, đánh dấu dòng nào mới."}
