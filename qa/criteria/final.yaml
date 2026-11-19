@@ -1,0 +1,187 @@
+# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, video, zip), BẢN NHÁP v0, CHƯA ĐÓNG BĂNG.
+# Rubric của đề chỉ có 3 dòng điểm (Lab03.md l.192) và bonus (l.194-198). Cách chia thành tiêu chí con và số điểm
+# của từng tiêu chí con là DIỄN GIẢI NỘI BỘ của nhóm, không phải thang của trợ giảng. Mỗi tiêu chí con trích về mã Y
+# (Lab/Lab03/work/requirements.md). Điểm mô phỏng chỉ để tìm chỗ thiếu, không phải điểm thật.
+#
+# Cách tính: mỗi tiêu chí con có 3 mức: full (đủ) = points · partial (một phần) = points/2 · missing (thiếu) = 0.
+# UNVERIFIED tính như missing. Có bất kỳ GATE nào FAIL hoặc UNVERIFIED thì kết quả lượt chấm là "FAIL (gate)",
+# vẫn ghi điểm các mục còn lại để biết chỗ thiếu.
+#
+documents:
+  REPORT: ../drafts/<YYYY-MM-DD>.pdf            # PDF xuất từ Prism; người điều phối thay ngày
+  README: README.md
+  WALK: docs/code_walkthrough.md
+  FACTS: reports/facts.yaml
+  REGISTRY: reports/registry.csv
+  UNLOCK: reports/test_unlock.log
+  MECH: ../qa-private/out/mech-<YYYY-MM-DD>.json  # output của scripts/check_submission.py và lab03.eval.check_numbers
+  VIDEO_NOTES: ../qa-private/video-<YYYY-MM-DD>.md # mốc phút của video do người dựng ghi (L-R4); người chấm không xem video
+#
+# check_by: script = lấy từ MECH (trích dòng MECH làm evidence) · reviewer = người chấm đọc và trích ·
+#           user = chỉ người có quyền truy cập kiểm được (Phước, ẩn danh trình duyệt) → UNVERIFIED kèm lý do nếu MECH không có.
+
+meta: {doc: R-SP, version: 0, drafted: 2026-11-18, status: draft, approved_by_user: null, frozen: null}
+
+gates:
+- {id: G-01, check_by: user, source: "Y53 (l.182), Y51",
+   requirement: "Link code và dataset mở được",
+   pass_if: "MECH có mục `links` ghi kết quả mở ở cửa sổ ẩn danh, trong vòng 24 giờ trước lượt chấm, cho: repo GitHub (public), link EMSCAD, thư mục Drive ViReCAX (bằng tài khoản được chia sẻ). Thiếu một link thì FAIL."}
+- {id: G-02, check_by: reviewer, source: "Y60 (l.207), Y31",
+   requirement: "Có đánh giá trên dataset mới",
+   pass_if: "REPORT có bảng kết quả trên EMSCAD với Macro F1 của ít nhất offline 100% và S1–S3."}
+- {id: G-03, check_by: script, source: "Y50 (l.161-178)",
+   requirement: "Đủ 8 mục IEEE",
+   pass_if: "MECH `sections` tìm thấy đủ tiêu đề: Abstract, Introduction, Related Work, Proposed (Model/Method), Experimental Setup, Results and Discussion, Conclusion, References."}
+- {id: G-04, check_by: script, source: "Y48 (l.153)",
+   requirement: "Video ≤ 30 phút",
+   pass_if: "MECH `video.duration_sec` ≤ 1800 (đo bằng ffprobe trên file video sẽ nộp)."}
+- {id: G-05, check_by: script, source: "Y46 (l.149)",
+   requirement: "Tên zip đúng mẫu",
+   pass_if: "MECH `zip.name` khớp regex `^\\[Group\\d{2}\\]\\.zip$` và đúng Group-ID của nhóm."}
+- {id: G-06, check_by: script, source: "Y52 (l.180), Y47 (l.151)",
+   requirement: "Zip có code, báo cáo, link",
+   pass_if: "MECH `zip.contents` có thư mục code (có README.md và src/), file PDF báo cáo, và file chứa link GitHub + link video; không có file dữ liệu (*.csv ngoài reports/registry.csv, *.parquet, cache/*.npy)."}
+- {id: G-07, check_by: script, source: "Y47 (l.151)",
+   requirement: "README có hướng dẫn cài và chạy",
+   pass_if: "README có mục cài đặt (lệnh tạo môi trường và cài requirements), mục lấy dữ liệu, và ít nhất một lệnh sinh lại một bảng của báo cáo; MECH `readme_repro` ghi một người khác nhóm viết đã chạy lệnh đó và ra đúng bảng (L-R3)."}
+- {id: G-08, check_by: script, source: "Y61; diễn giải nội bộ (luật facts.yaml của PLAN)",
+   requirement: "Mọi số trong báo cáo có nguồn",
+   pass_if: "MECH `numbers.unsourced` rỗng: mọi số thập phân trong REPORT (trừ năm, số trang, số mục, số trong References) khớp FACTS sau làm tròn, hoặc có trong `facts_manual` kèm nguồn (ví dụ số của paper, ghi trang)."}
+- {id: G-09, check_by: script, source: "diễn giải nội bộ (CLAUDE.md: che thông tin cá nhân; C5)",
+   requirement: "Không có dữ liệu cá nhân",
+   pass_if: "MECH `pii` rỗng (regex SĐT Việt Nam, email, chuỗi 'người liên hệ: ' theo sau bởi tên không che) trên REPORT, README và mọi file trong zip."}
+- {id: G-10, check_by: reviewer, source: "Y32 (l.97)",
+   requirement: "Ghi rõ không so trực tiếp được",
+   pass_if: "Mỗi bảng hoặc đoạn đặt số EMSCAD cạnh số ViReCAX, hoặc số của nhóm cạnh số của paper (khác giao thức: K-code), có câu nói rõ các con số không tương đương trực tiếp, kèm lý do."}
+- {id: G-12, check_by: user, source: "Y45 (l.147)",
+   requirement: "Một đại diện nộp bài",
+   pass_if: "MECH `submission` ghi tên người nộp (một người) và có ảnh biên nhận Moodle trước 23:59 T6 11/12."}
+- {id: G-11, check_by: script, source: "C4 của PLAN; diễn giải nội bộ",
+   requirement: "Test ViReCAX mở đúng một lần",
+   pass_if: "UNLOCK có đúng một dòng `dataset=virecax` (hoặc dòng thứ hai có `reason=` do Phước ghi), thời điểm sau mốc mở khóa, và mọi run_id có trong FACTS phần test đều có trong dòng đó."}
+
+criteria:
+# ------------------------------------------------------------ R1 · Research Paper Understanding (40)
+- {id: R1.1, points: 5, check_by: reviewer, source: "Y02, Y08, Y09, Y10, Y11",
+   evidence_at: "REPORT §I Introduction",
+   full: "Nêu bài toán (3 lớp CLEAN/WARNING/SEEDING), vì sao dùng ML, learning setting (có giám sát, học trực tuyến theo lô); đủ tên paper, tác giả, năm 2026, venue Neural Computing and Applications, DOI 10.1007/s00521-026-12153-5; hạng SJR có năm tra; lý do chọn.",
+   partial: "Thiếu một trong: learning setting, hạng SJR, lý do chọn.",
+   missing: "Thiếu từ hai ý trở lên, hoặc thiếu DOI/venue."}
+- {id: R1.2, points: 6, check_by: reviewer, source: "Y12",
+   evidence_at: "REPORT §IV-A",
+   full: "Mô tả ý tưởng chính của paper (bộ dữ liệu 3 tác vụ, baseline BERT+CNN/LSTM, 3 chiến lược online) và khác gì hướng trước, có trích dẫn hướng trước.",
+   partial: "Có mô tả nhưng không nói khác gì hướng trước.",
+   missing: "Không có."}
+- {id: R1.3, points: 5, check_by: reviewer, source: "Y13",
+   evidence_at: "REPORT §III Related Work",
+   full: "Tóm tắt ≥ 3 nhóm công trình (bộ dữ liệu tin tuyển dụng giả như EMSCAD; ACSA; online/continual learning) và các mô hình paper dùng làm so sánh, mỗi nhóm có trích dẫn.",
+   partial: "Thiếu một nhóm hoặc thiếu các mô hình so sánh của paper.",
+   missing: "Ít hơn 2 nhóm hoặc không có trích dẫn."}
+- {id: R1.4, points: 8, check_by: reviewer, source: "Y03, Y14",
+   evidence_at: "REPORT §IV-A/B",
+   full: "Kiến trúc DistilBERT-CNN với đầu vào/đầu ra và kích thước từng tầng; công thức cross-entropy và cập nhật Adam; mean pooling; giả mã S1, S2, S3; quên thảm khốc và đánh đổi ổn định–thích nghi có trích dẫn.",
+   partial: "Thiếu công thức hoặc thiếu giả mã của một chiến lược.",
+   missing: "Chỉ mô tả bằng lời, không có công thức và giả mã."}
+- {id: R1.5, points: 4, check_by: reviewer, source: "Y15",
+   evidence_at: "REPORT §V-A",
+   full: "Định nghĩa Accuracy, Precision, Recall, Macro F1 (trung bình không trọng số qua lớp) có công thức, nói vì sao Macro F1 hợp với phân bố nhãn.",
+   partial: "Có định nghĩa nhưng không có lý do, hoặc định nghĩa Macro F1 sai.",
+   missing: "Không có."}
+- {id: R1.6, points: 5, check_by: reviewer, source: "Y16",
+   evidence_at: "REPORT §V-A",
+   full: "Nguồn và kích thước ViReCAX (8 437 / 1 205 / 2 412), tiền xử lý, giao thức 20/80, lô 128, M = 4, epoch 1 và 5, siêu tham số paper ghi (lr 0.01) đối chiếu code (1e-3), phần cứng RTX A6000.",
+   partial: "Thiếu đối chiếu paper–code hoặc thiếu tham số luồng.",
+   missing: "Thiếu từ hai ý trở lên."}
+- {id: R1.7, points: 7, check_by: reviewer, source: "Y17, Y41",
+   evidence_at: "REPORT §VI-E",
+   full: "Tóm tắt kết quả chính của paper (Bảng 12, 16, 17), điểm mạnh, hạn chế, câu hỏi mở; mỗi phản biện có số hoặc vị trí code/log (ví dụ Bảng 17 trùng Bảng 16 và log Task 2; chọn epoch theo test; 1 seed), không có phản biện nào thiếu bằng chứng.",
+   partial: "Có phản biện nhưng ≥ 1 phản biện không có bằng chứng.",
+   missing: "Chỉ tóm tắt, không có hạn chế hay phản biện."}
+# ------------------------------------------------------------ R2 · Implementation and Evaluation (20)
+- {id: R2.1, points: 4, check_by: reviewer, source: "Y05, Y18, Y19, Y20",
+   evidence_at: "REPORT §IV-D, §V-B (bảng D/K); README",
+   full: "Nêu phần nào nhóm tự viết, phần nào dùng lại (trọng số HF, code gốc) có trích dẫn; bảng lệch paper–code (D) và lệch của nhóm (K) có lý do cho từng dòng.",
+   partial: "Có bảng nhưng thiếu lý do ở ≥ 1 dòng K.",
+   missing: "Không có bảng lệch."}
+- {id: R2.2, points: 5, check_by: reviewer, source: "Y01, Y21, Y22, Y23, Y24, Y25",
+   evidence_at: "WALK; REPORT §IV-D",
+   full: "WALK có mục cho mọi module trong src/lab03/ và đủ 5 ý của l.77-85 (luồng chạy; nạp dữ liệu và định dạng; kiến trúc và vai trò tham số; huấn luyện/suy luận; cách sinh đầu ra trung gian và dự đoán).",
+   partial: "Thiếu 1–2 ý hoặc 1 module.",
+   missing: "Thiếu ≥ 3 ý hoặc ≥ 2 module."}
+- {id: R2.3, points: 4, check_by: reviewer, source: "Y04, Y26, Y27, Y28",
+   evidence_at: "REPORT §V-B",
+   full: "Vai trò train/dev/test trong luồng (dev dùng để chọn ở S2/S3 nên không báo cáo), cách chống rò rỉ (khóa test, cache chỉ đọc test không nhãn), cách tính độ đo trong code và cách so dự đoán với nhãn (argmax xác suất).",
+   partial: "Thiếu phần chống rò rỉ hoặc thiếu cách tính.",
+   missing: "Không có."}
+- {id: R2.4, points: 3, check_by: reviewer, source: "Y30",
+   evidence_at: "REPORT §VI-A",
+   full: "Bảng đặt số của nhóm cạnh từng dòng DistilBERT-CNN của Bảng 16 (S1–S3 × E∈{1,5}, offline 20%), mean ± std qua 3 seed, có giải thích chênh lệch bằng D/K.",
+   partial: "Có so sánh nhưng thiếu dòng E = 1 hoặc thiếu giải thích chênh lệch.",
+   missing: "Không có so sánh với Bảng 16."}
+- {id: R2.5, points: 2, check_by: reviewer, source: "Y31",
+   evidence_at: "REPORT §V-C",
+   full: "Nguồn EMSCAD (link, giấy phép), các bước chuẩn bị (trường, bỏ trùng, chia 70/10/20, lấy mẫu con 8 437) và điều chỉnh mô hình (3 → 2 lớp).",
+   partial: "Thiếu một trong ba ý.",
+   missing: "Không có."}
+- {id: R2.6, points: 2, check_by: reviewer, source: "Y33, Y47",
+   evidence_at: "README; REPORT §V-B",
+   full: "Phiên bản Python và thư viện, siêu tham số, seed {0,1,2}, phần cứng (GPU cho cache, CPU cho chạy), lệnh chạy từng bảng.",
+   partial: "Thiếu seed hoặc thiếu phiên bản thư viện.",
+   missing: "Thiếu từ hai ý trở lên."}
+# ------------------------------------------------------------ R3 · Experimental Analysis and Discussion (40)
+- {id: R3.1, points: 5, check_by: reviewer, source: "Y37",
+   evidence_at: "REPORT §IV-C",
+   full: "Hạn chế dẫn tới cải tiến được nêu kèm bằng chứng có vị trí (đường F1 theo phiên bản, số đo dao động, code gốc).",
+   partial: "Có hạn chế nhưng không có số.",
+   missing: "Không có."}
+- {id: R3.2, points: 5, check_by: reviewer, source: "Y38",
+   evidence_at: "REPORT §IV-C",
+   full: "Giả thuyết và lý do cho từng cải tiến, có trích nguồn gốc phương pháp và dự đoán hướng; nói rõ đăng ký trước khi chạy.",
+   partial: "Có giả thuyết nhưng thiếu dự đoán hoặc thiếu nguồn.",
+   missing: "Không có."}
+- {id: R3.3, points: 4, check_by: reviewer, source: "Y39, Y43",
+   evidence_at: "REPORT §IV-C, §I (đóng góp)",
+   full: "Giả mã cải tiến đặt cạnh bản gốc; danh sách đóng góp của nhóm tách khỏi phần dùng lại.",
+   partial: "Thiếu một trong hai.",
+   missing: "Không có."}
+- {id: R3.4, points: 8, check_by: reviewer, source: "Y40",
+   evidence_at: "REPORT §VI-C",
+   full: "Cùng luồng, seed, cache cho mọi phương án; nền chọn trước theo dev; bảng có mean ± std qua 3 seed và KTC 95% paired bootstrap của hiệu số; hình đường F1 theo phiên bản; ablation; chi phí (giây/lần cập nhật).",
+   partial: "Thiếu KTC hoặc thiếu ablation.",
+   missing: "Chỉ có một seed hoặc không cùng điều kiện."}
+- {id: R3.5, points: 8, check_by: reviewer, source: "Y41, Y44",
+   evidence_at: "REPORT §VI-C",
+   full: "Kết luận từng cải tiến là giúp / không có bằng chứng / làm xấu, đúng với KTC; giải thích nguyên nhân có số (ví dụ dao động, ECE, đường F1); không có câu 'tốt hơn' khi KTC chứa 0.",
+   partial: "Kết luận đúng KTC nhưng giải thích không có số.",
+   missing: "Có câu kết luận trái KTC, hoặc không phân tích."}
+- {id: R3.6, points: 5, check_by: reviewer, source: "Y29, Y61",
+   evidence_at: "REPORT §VI-D",
+   full: "Ma trận nhầm lẫn của mô hình chính trên cả hai dataset, phân tích lỗi có số đếm theo loại, 3–5 ví dụ đã che thông tin cá nhân.",
+   partial: "Có ma trận nhưng không có ví dụ hoặc không có số đếm.",
+   missing: "Không có."}
+- {id: R3.7, points: 3, check_by: reviewer, source: "Y42",
+   evidence_at: "REPORT §VI-F",
+   full: "Đánh đổi (chi phí, dùng dev), điểm yếu còn lại, ≥ 2 thí nghiệm tiếp theo cụ thể.",
+   partial: "Thiếu thí nghiệm tiếp theo cụ thể.",
+   missing: "Không có."}
+- {id: R3.8, points: 2, check_by: reviewer, source: "Y35, Y48",
+   evidence_at: "VIDEO_NOTES",
+   full: "VIDEO_NOTES có mốc phút cho đủ 4 ý của l.157 (trình bày cải tiến, demo cài đặt, so kết quả, giải thích) và mỗi thành viên có đoạn của mình.",
+   partial: "Thiếu một ý hoặc một thành viên.",
+   missing: "Không có VIDEO_NOTES."}
+# ------------------------------------------------------------ Bonus (+10)
+- {id: B.1, points: 0, check_by: reviewer, source: "Y58 (l.198)", gate_for_bonus: true,
+   evidence_at: "REPORT §IV-C",
+   full: "Cải tiến là cơ chế mới, không chỉ đổi tham số (xem YT-04).",
+   partial: "—",
+   missing: "Chỉ đổi tham số → toàn bộ bonus = 0."}
+- {id: B.2, points: 6, check_by: reviewer, source: "Y57 (l.196)",
+   evidence_at: "REPORT §VI-C; FACTS",
+   full: "Ít nhất một cải tiến có cận dưới KTC 95% của hiệu Macro F1 (so với nền đăng ký) > 0 trên cả hai dataset.",
+   partial: "Cận dưới > 0 trên một dataset.",
+   missing: "KTC chứa 0 trên cả hai dataset."}
+- {id: B.3, points: 4, check_by: reviewer, source: "Y57 (l.196), Y40",
+   evidence_at: "REPORT §VI-C; REGISTRY",
+   full: "So sánh công bằng: cùng điều kiện, đăng ký trước (REGISTRY sớm hơn runs), chi phí được báo.",
+   partial: "Thiếu báo chi phí.",
+   missing: "Không đăng ký trước hoặc khác điều kiện."}
