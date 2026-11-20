@@ -31,14 +31,40 @@ Using scikit-learn stratified splitting (`random_state=seed`), it puts
 `default_rng(seed)`, keeps `floor(n_stream / batch_size)` complete batches, and
 drops the remainder (`8,437` train rows yield `1,687` init, `52 × 128` batches,
 `94` dropped). `Stream.validate()` checks disjointness before saving
-`streams/virecax_seed{0,1,2}.json`.
+`streams/<dataset>_seed{0,1,2}.json`.
 
 `data/manifest.py` records SHA-256 hashes, row counts, split label counts,
-upstream commit `223137a`, `lab_commit` (current Git HEAD, falling back to
-`"unknown"` outside a Git repository), and stream dimensions/seeds into
-`manifests/virecax.json` without reopening test labels.
+upstream commit `223137a` (for ViReCAX), `lab_commit` (current Git HEAD, falling
+back to `"unknown"` outside a Git repository), and stream dimensions/seeds into
+`manifests/<dataset>.json` without reopening test labels.
 
 ## EMSCAD: `data/emscad.py` (Đạt)
+
+`emscad.build(raw_path, train_size=8437)` (invoked via `emscad.main` CLI with
+`--raw-path` and `--train-size`) prepares the English EMSCAD benchmark using the
+same `contracts.py` parquet layout as ViReCAX. `_read_raw` reads
+`fake_job_postings.csv` as UTF-8 strings (handling multiline quoted descriptions
+and preserving empty cells) and checks required headers (`job_id`, `fraudulent`,
+and 16 feature columns). `_format_and_deduplicate` maps `job_id` to
+`emscad:<job_id>`, parses binary labels (`REAL=0`, `FAKE=1`), and formats the 16
+fields in fixed order using lowercase space-separated captions (`[CLS] title: …
+[SEP] … has questions: … [SEP]`). Each cell is normalized with
+`virecax.preprocess_value`, preserving pre-masked `#URL_…#`, `#EMAIL_…#`, and
+`#PHONE_…#` tokens and leaving empty binary cells (`telecommuting`,
+`has_company_logo`, `has_questions`) as empty strings. Exact-text duplicates
+with identical labels keep the first occurrence, whereas any duplicate group
+with conflicting labels is dropped completely.
+
+Using `SPLIT_SEED=0`, `build` performs a stratified 70/10/20 split into
+train/dev/test and then stratified-subsamples `train` to `8,437` rows so the
+downstream stream size matches ViReCAX (`1,687` init, `52 × 128` batches, `94`
+dropped via `data/stream.py`). No model training or inference occurs in this
+module; downstream models adapt from 3 to 2 output classes via
+`Splits.load("emscad").n_classes`. Intermediate deduplicated and split
+DataFrames are validated via `Splits.validate()`, test labels are separated into
+`test_labels.parquet`, and `manifest.for_emscad_build` writes
+`manifests/emscad.json` with `source_url`, `license`, `dedup_dropped`, label
+counts, and file SHA-256 hashes.
 
 ## Dummy learner: `learners/dummy.py` (Phúc)
 
