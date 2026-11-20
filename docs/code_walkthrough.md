@@ -50,7 +50,9 @@ and 16 feature columns). `_format_and_deduplicate` maps `job_id` to
 fields in fixed order using lowercase space-separated captions (`[CLS] title: …
 [SEP] … has questions: … [SEP]`). Each cell is normalized with
 `virecax.preprocess_value`, preserving pre-masked `#URL_…#`, `#EMAIL_…#`, and
-`#PHONE_…#` tokens and leaving empty binary cells (`telecommuting`,
+`#PHONE_…#` tokens (they are not removed, and are lowercased to `#url_…#`,
+`#email_…#`, and `#phone_…#` along with all other text during
+`preprocess_value`) and leaving empty binary cells (`telecommuting`,
 `has_company_logo`, `has_questions`) as empty strings. Exact-text duplicates
 with identical labels keep the first occurrence, whereas any duplicate group
 with conflicting labels is dropped completely.
@@ -59,12 +61,12 @@ Using `SPLIT_SEED=0`, `build` performs a stratified 70/10/20 split into
 train/dev/test and then stratified-subsamples `train` to `8,437` rows so the
 downstream stream size matches ViReCAX (`1,687` init, `52 × 128` batches, `94`
 dropped via `data/stream.py`). No model training or inference occurs in this
-module; downstream models adapt from 3 to 2 output classes via
-`Splits.load("emscad").n_classes`. Intermediate deduplicated and split
+module; downstream learners (issue #8) will adapt from 3 to 2 output classes via
+`Splits.load("emscad").n_classes == 2`. Intermediate deduplicated and split
 DataFrames are validated via `Splits.validate()`, test labels are separated into
 `test_labels.parquet`, and `manifest.for_emscad_build` writes
 `manifests/emscad.json` with `source_url`, `license`, `dedup_dropped`, label
-counts, and file SHA-256 hashes.
+counts, `lab_commit` (`"unknown"` outside Git), and file SHA-256 hashes.
 
 ## Dummy learner: `learners/dummy.py` (Phúc)
 

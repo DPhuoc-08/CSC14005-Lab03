@@ -159,3 +159,27 @@ def test_emscad_validation_rejects_bad_inputs(tmp_path, data_roots):
     with pytest.raises(SystemExit) as exc:
         emscad.main(["--raw-path", str(tmp_path / "missing.csv")])
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("error", [
+    subprocess.CalledProcessError(128, ["git", "rev-parse", "HEAD"]),
+    FileNotFoundError("git"),
+])
+def test_emscad_build_and_stream_without_git_record_unknown_lab_commit(
+    tmp_path, data_roots, monkeypatch, error
+):
+    raw_df = _make_emscad_rows(n_real=80, n_fake=20)
+    csv_path = tmp_path / "fake_job_postings.csv"
+    raw_df.to_csv(csv_path, index=False)
+
+    def fail_git(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fail_git)
+    emscad.build(csv_path, train_size=50)
+    path = manifest.MANIFESTS_DIR / "emscad.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["lab_commit"] == "unknown"
+    stream.main(["--dataset", "emscad", "--batch-size", "10", "--seeds", "0"])
+    updated = json.loads(path.read_text(encoding="utf-8"))
+    assert updated["lab_commit"] == "unknown"
+    assert updated["stream"]["seeds"] == [0]

@@ -209,12 +209,12 @@ PYTHONPATH=src .venv/bin/python -m lab03.data.stream --dataset emscad --batch-si
 
 Preparation follows the ViReCAX contract:
 1. Concatenate the 16 feature columns (`title`, `location`, `department`, `salary_range`, `company_profile`, `description`, `requirements`, `benefits`, `employment_type`, `required_experience`, `required_education`, `industry`, `function`, `telecommuting`, `has_company_logo`, `has_questions`) using lowercase space-separated captions (`[CLS] title: … [SEP] … has questions: … [SEP]`).
-2. Normalize each cell with `virecax.preprocess_value`, preserving pre-masked `#URL_…#`, `#EMAIL_…#`, and `#PHONE_…#` tokens. Empty binary cells stay `""`.
+2. Normalize each cell with `virecax.preprocess_value`, preserving pre-masked `#URL_…#`, `#EMAIL_…#`, and `#PHONE_…#` tokens (they are not removed or stripped, and are lowercased to `#url_…#`, `#email_…#`, and `#phone_…#` along with all other text during `preprocess_value`). Empty binary cells stay `""`.
 3. Deduplicate on exact preprocessed `text`: keep the first row of consistent-label groups and drop all rows of conflicting-label groups (`17,880` → `17,550` rows, `330` dropped, `0` conflicting groups).
 4. Split 70/10/20 stratified (`seed=0`), then subsample `train` stratified to `8,437` rows (`seed=0`) to match ViReCAX training and stream dimensions (`1,687` init + `52 × 128` batches, `94` remainder dropped). IDs use `emscad:<job_id>`; labels map `REAL=0`, `FAKE=1` (`labels.json = ["REAL", "FAKE"]`).
 5. Record provenance in `manifests/emscad.json` (including `source_url`, `license`, `dedup_dropped`) and streams in `streams/emscad_seed{0,1,2}.json`.
 
-**Model adaptation (3 classes → 2 classes):** `Splits.load("emscad")` reports `n_classes == 2` (`["REAL", "FAKE"]`) instead of ViReCAX's 3 classes (`["CLEAN", "WARNING", "SEEDING"]`). Downstream learners (`DummyLearner`, `TransformerLearner`) instantiate a 2-logit classification head (`C = 2`) with the same hyperparameters and stream protocol, while evaluation adds binary `FAKE` F1 and PR-AUC alongside Macro F1.
+**Model adaptation (3 classes → 2 classes):** This PR provides `Splits.load("emscad").n_classes == 2` (`labels.json = ["REAL", "FAKE"]`) instead of ViReCAX's 3 classes (`["CLEAN", "WARNING", "SEEDING"]`). Per plan section 3 ("Riêng EMSCAD"), downstream learners (issue #8) will instantiate a 2-class output head (`C = 2`) with the same hyperparameters and stream dimensions as ViReCAX, and downstream evaluation (issue #5) will add binary `FAKE` F1 and PR-AUC alongside Macro F1.
 
 ## Layout
 
