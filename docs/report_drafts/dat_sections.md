@@ -4,33 +4,33 @@ Ready to paste into Prism (IEEE template). Word counts are checked against issue
 
 ---
 
-## Issue #9 (`L-P1`) — §I-B Target Paper (~165 words; limit ≤ 250)
+## Issue #9 (`L-P1`) — §I-B Target Paper (171 words; limit ≤ 250)
 
 We select *Abnormal job postings detection with explanation on Vietnamese job hunter platforms* by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do, published in *Neural Computing and Applications* (Springer, Vol. 38, Article 445, 2026; DOI: `10.1007/s00521-026-12153-5`). According to the SCImago Journal & Country Rank (SJR 2025 edition, checked 2026-11-20 at `https://www.scimagojr.com/journalsearch.php?q=09410643`), *Neural Computing and Applications* is ranked **Q1** in both Artificial Intelligence (#96 of 434) and Software (#65 of 392), with an SJR score of 1.067 and an H-index of 166.
 
-We chose this paper for three reasons. First, it introduces ViReCAX, the first Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it explicitly evaluates three batch online-learning strategies (S1–S3) alongside public reference code (`quocnguyenx43/ViReCAX`), enabling controlled CPU/GPU reproduction under frozen encoder embeddings. Third, the authors' online results show pronounced version-to-version F1 oscillation and single-seed evaluation, leaving clear room for continual-learning improvements (experience replay and EMA weight averaging) and cross-dataset validation on EMSCAD.
+We chose this paper for three reasons. First, it introduces ViReCAX, a new Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it explicitly evaluates three batch online-learning strategies (S1–S3) alongside public reference code (`quocnguyenx43/ViReCAX`), enabling controlled CPU/GPU reproduction under frozen encoder embeddings. Third, the authors' online results show pronounced version-to-version F1 oscillation and single-seed evaluation, leaving clear room for continual-learning improvements (experience replay and EMA weight averaging) and cross-dataset validation on EMSCAD.
 
 ---
 
-## Issue #9 (`L-P1`) — §II Related Work (~430 words; limit ≤ 600)
+## Issue #9 (`L-P1`) — §II Related Work (406 words; limit ≤ 600)
 
 Research related to our study falls into three main lines, alongside the baseline architectures benchmarked in the target paper.
 
-**Online Recruitment Fraud (ORF) Datasets and Classifiers.** Vidros et al. (2016, 2017) formalized ORF detection and released EMSCAD (17,880 English postings, 4.84% fraudulent), which remains the primary public benchmark. Subsequent studies introduced localized corpora, including datasets from Bangladesh (Tabassum et al., 2021), Australia (GUMTREE; Mahbub et al., 2022), and Ghana (Dake, 2023). Most prior classifiers focus on EMSCAD using ensemble learning (Alghamdi & Alharby, 2019), Bi-LSTM (Anita et al., 2021, 98.0% accuracy), feature engineering (Mehboob & Malik, 2021), and hyperparameter-tuned SVM with Gradient Boosting (Rofik et al., 2024, 98.88% accuracy). In Vietnamese NLP, related domain corpora address multi-label job-title classification (Tran et al., 2021), hate-speech spans (ViHOS; Hoang et al., 2023), e-commerce complaints (UIT-ViOCD; Nguyen et al., 2021), lexical normalization (ViLexNorm; Nguyen et al., 2024), and spam reviews (ViSpamReviews; Van Dinh et al., 2022; Van Dinh & Luu, 2024), yet none target Vietnamese ORF with explanations.
+**Online Recruitment Fraud (ORF) Datasets and Classifiers.** Vidros et al. (2016, 2017) formalized ORF detection and released EMSCAD (17,880 English postings, 4.84% fraudulent), which remains the primary public benchmark. Subsequent studies introduced localized corpora, including datasets from Bangladesh (Tabassum et al., 2021), Australia (GUMTREE; Mahbub et al., 2022), and Ghana (Dake, 2023). Most prior classifiers focus on EMSCAD using ensemble learning (Alghamdi & Alharby, 2019), Bi-LSTM (Anita et al., 2021, 98% accuracy), feature engineering (Mehboob & Malik, 2021), and hyperparameter-tuned SVM with Gradient Boosting (Rofik et al., 2024, 98.88% accuracy). In Vietnamese NLP, related domain corpora address multi-label job-title classification (Tran et al., 2021), hate-speech spans (ViHOS; Hoang et al., 2023), e-commerce complaints (UIT-ViOCD; Nguyen et al., 2021), lexical normalization (ViLexNorm; Nguyen et al., 2024), and spam reviews (ViSpamReviews; Van Dinh et al., 2022; Van Dinh & Luu, 2024), yet none target Vietnamese ORF with explanations.
 
 **Aspect-Level Verification and Explainable NLP.** Aspect-Based Sentiment Analysis (ABSA/ACSA; SemEval-2016 Task 5, Pontiki et al., 2016) and Vietnamese ABSA (UIT-ViSD4SA; Thanh et al., 2021) evaluate sentiment per predefined category. For model interpretability, post-hoc attribution methods such as LIME (Ribeiro et al., 2016) and SHAP (Lundberg & Lee, 2017) estimate local feature importance, whereas rationale-based supervision (Zaidan et al., 2007) embeds human-understandable evidence directly into training annotations.
 
 **Online and Continual Learning.** Under streaming data and concept drift (Gama et al., 2014), incremental learning updates models sequentially without full retraining (Vakili & Karimi, 2021), trading off plasticity against catastrophic forgetting. To stabilize continual updates, experience replay retains a small buffer of past samples for rehearsal (Chaudhry et al., 2019; Rolnick et al., 2019), while Polyak/stochastic weight averaging smooths parameter trajectories across checkpoints (Izmailov et al., 2018).
 
-**Paper Comparison Models.** For Task 1 and Task 2 classification (Table 12 of Nguyen et al., 2026), the paper benchmarks six pretrained transformers: monolingual Vietnamese encoders PhoBERT (Nguyen & Nguyen, 2020), ViSoBERT (Nguyen et al., 2023), and CafeBERT (Do et al., 2024), alongside multilingual encoders mBERT (Devlin et al., 2019), XLM-R (Conneau et al., 2020), and DistilBERT (Sanh et al., 2019), paired with fully connected, LSTM, or CNN heads. For Task 3 explanation generation, it evaluates ViT5 (Phan et al., 2022) and BARTpho (Tran et al., 2021).
+**Paper Comparison Models.** For Task 1 and Task 2 classification (Table 12 of Nguyen et al., 2026), the paper benchmarks six pretrained transformers: monolingual Vietnamese encoders PhoBERT (Nguyen & Nguyen, 2020), ViSoBERT (Nguyen et al., 2023), and CafeBERT (Do et al., 2024), alongside multilingual encoders mBERT (Devlin et al., 2019), XLM-R (Conneau et al., 2020), and DistilBERT (Sanh et al., 2019); PhoBERT, CafeBERT, mBERT, and XLM-R are evaluated only in their base form (fully connected head), whereas ViSoBERT and DistilBERT are additionally evaluated with LSTM and CNN classifier heads. For Task 3 explanation generation, it evaluates ViT5 (Phan et al., 2022) and BARTpho (Tran et al., 2021).
 
 ---
 
-## Issue #9 (`L-P1`) — §III-A Paper's Method (~260 words; limit ≤ 400)
+## Issue #9 (`L-P1`) — §III-A Paper's Method (270 words; limit ≤ 400)
 
 Nguyen et al. (2026) formulate abnormal Vietnamese job-posting detection as a three-task pipeline over structured attributes serialized into `[CLS] <caption_1>: <value_1> [SEP] ...` sequences. **Task 1** classifies each posting into `CLEAN`, `WARNING`, or `SEEDING`; **Task 2** assigns a verification level (`POSITIVE`, `NEGATIVE`, `NEUTRAL`, or `NOT-MENTIONED`) to four attribute groups (`TITLE`, `DESC`, `COMPANY`, `OTHER`); and **Task 3** generates a template-grounded Vietnamese explanation conditioned on the input posting and predicted Task 1/Task 2 labels. For classification baselines, the authors fine-tune BERTology encoders topped with fully connected, LSTM, or CNN heads (using one shared encoder across the four heads of Task 2) trained with Adam and cross-entropy loss; for explanation generation, they fine-tune ViT5 and BARTpho sequence-to-sequence models.
 
-To simulate production deployment, the authors split the training set into 20% offline initialization and 80% streaming batches (128 postings per batch) and compare three incremental update strategies: **S1** updates on each incoming batch and immediately deploys the new weights; **S2** evaluates each updated model on the development set and promotes it only if dev performance improves over the best checkpoint; and **S3** trains on every batch while triggering an additional merged update over the last $M=4$ batches.
+To simulate production deployment, the authors split the training set into 20% offline initialization and 80% streaming batches (128 postings per batch) and compare three incremental update strategies: **S1** updates on each incoming batch and immediately deploys the new weights; **S2** evaluates each updated model on the development set and promotes it only if dev performance improves over the best checkpoint; and **S3** updates on individual incoming batches except at every $M$-th batch (for a predefined factor $M$, illustrated as $M=4$ in the paper and set in upstream `system/config.yaml:46`), where it trains on the merged window of all $M$ batches in place of updating on the $M$-th batch alone.
 
 **Difference from prior work.** Unlike earlier ORF studies (e.g., on EMSCAD) that rely on static offline binary classification without structured rationales, and unlike post-hoc feature attribution (LIME/SHAP), ViReCAX integrates ACSA-style multi-aspect verification with explicit natural-language explanations and evaluates batch online-learning adaptation (S1–S3) under continuous data arrival.
 
@@ -123,7 +123,7 @@ To simulate production deployment, the authors split the training set into 20% o
 @article{mehboob2021smart,
   author  = {Mehboob, Amina and Malik, M. S. I.},
   title   = {Smart fraud detection framework for job recruitments},
-  journal = {Arabian Journal of Science and Engineering},
+  journal = {Arabian Journal for Science and Engineering},
   volume  = {46},
   number  = {4},
   pages   = {3067--3078},
@@ -347,13 +347,13 @@ To simulate production deployment, the authors split the training set into 20% o
 
 ---
 
-## Issue #23 (`L-R2`) — §IV-C New Dataset: EMSCAD (~210 words; limit ≤ 300)
+## Issue #23 (`L-R2`) — §IV-C New Dataset: EMSCAD (177 words; limit ≤ 300)
 
 To evaluate our online-learning pipeline beyond ViReCAX, we adopt the Employment Scam Aegean Dataset (EMSCAD; Vidros et al., 2017), obtained from the public Kaggle release (`https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction`, CC0: Public Domain license). EMSCAD contains 17,880 English job postings (866 fraudulent, 4.84%).
 
 We format all 16 feature fields (`title`, `location`, `department`, `salary_range`, `company_profile`, `description`, `requirements`, `benefits`, `employment_type`, `required_experience`, `required_education`, `industry`, `function`, `telecommuting`, `has_company_logo`, `has_questions`) into `[CLS] <field>: <value> [SEP]` strings with lowercase space-separated captions and apply the identical ViReCAX normalization function (`preprocess_value`), preserving pre-masked `#URL_…#`, `#EMAIL_…#`, and `#PHONE_…#` placeholders. Exact-text deduplication removes 330 redundant rows across 281 same-label groups (0 conflicting-label groups), yielding 17,550 postings (856 `FAKE`, 4.88%).
 
-Using stratified splitting (`seed=0`), we partition the deduplicated corpus 70/10/20 into `train_full` (12,285), `dev` (1,755), and `test` (3,510). To match ViReCAX's exact stream length (`1,687` initialization postings and `52 × 128` streaming batches, dropping 94 remainder rows), we stratified-subsample `train` to 8,437 postings (`seed=0`, 4.87% `FAKE`). For binary classification (`REAL=0`, `FAKE=1`), we adapt the classifier head from 3 classes to 2 classes (`C=2`) while keeping all backbone embeddings and hyperparameters identical.
+Using stratified splitting (`seed=0`), we partition the deduplicated corpus 70/10/20 into `train_full` (12,285), `dev` (1,755), and `test` (3,510). To match ViReCAX's exact stream length (`1,687` initialization postings and `52 × 128` streaming batches, dropping 94 remainder rows), we stratified-subsample `train` to 8,437 postings (`seed=0`, 4.87% `FAKE`). For binary classification (`REAL=0`, `FAKE=1`), we adapt the classifier head from 3 classes to 2 classes (`C=2`) while using the same frozen encoder architecture and hyperparameters.
 
 | Split | Rows | FAKE Count | FAKE (%) |
 |---|---:|---:|---:|
@@ -365,9 +365,9 @@ Using stratified splitting (`seed=0`), we partition the deduplicated corpus 70/1
 
 ---
 
-## Issue #23 (`L-R2`) — §V-B EMSCAD Results Template (limit ≤ 300; awaiting #19 runs)
+## Issue #23 (`L-R2`) — §V-B EMSCAD Results Template (97 prose words, 142 non-table words; limit ≤ 300; awaiting #19 runs)
 
-> **Status:** Draft template pending #19 (`configs/emscad/*.yaml`, 21 runs on CPU/Kaggle, and GL3 `--unlock-test --dataset emscad`). Use `(dev)` in caption for the 06/12 draft and replace with unlocked `test` numbers from `reports/facts.yaml` at GL3/09/12.
+> **Status:** Draft template pending #19 (`configs/emscad/*.yaml`, 27 runs on CPU/Kaggle, and GL3 `--unlock-test --dataset emscad`). Use `(dev)` in caption for the 06/12 draft and replace with unlocked `test` numbers from `reports/facts.yaml` at GL3/09/12.
 
 Table X reports Macro F1, `FAKE`-class F1, and PR-AUC (mean ± std across seeds `{0, 1, 2}`) on EMSCAD for offline training and online strategies S1–S3 with $E \in \{1, 5\}$, together with replay and EMA improvements.
 
@@ -380,6 +380,8 @@ Table X reports Macro F1, `FAKE`-class F1, and PR-AUC (mean ± std across seeds 
 | S2 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
 | S3 ($E=1$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
 | S3 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
+| Replay (main improvement) | *TODO (#14 / #19)* | *TODO (#14 / #19)* | *TODO (#14 / #19)* |
+| EMA (main improvement) | *TODO (#15 / #19)* | *TODO (#15 / #19)* | *TODO (#15 / #19)* |
 
 *(Required G-10 / #19 comparability disclaimer — keep verbatim in §V-B):*
 EMSCAD results cannot be compared numerically against ViReCAX because the two benchmarks differ fundamentally in language (English vs. Vietnamese), label cardinality (binary `REAL`/`FAKE` vs. three-class `CLEAN`/`WARNING`/`SEEDING`), and class balance (4.87% positive `FAKE` postings vs. a substantially more balanced three-class distribution in ViReCAX). Consequently, cross-dataset evaluation assesses whether strategy rankings and improvement trends transfer qualitatively rather than comparing raw F1 magnitudes.

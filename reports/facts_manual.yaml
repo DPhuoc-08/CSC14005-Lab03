@@ -34,7 +34,7 @@ paper_rofik_emscad_acc:
   source: "Nguyen et al. (2026), Section 2, p. 3 (citing Rofik et al. 2024)"
 
 paper_anita_emscad_acc:
-  value: 98.0
+  value: 98
   source: "Nguyen et al. (2026), Section 2, p. 3 (citing Anita et al. 2021)"
 
 paper_table12_distilbert_cnn_t1:
