@@ -241,3 +241,25 @@ def test_build_and_stream_manifest_provenance(original_csvs, data_roots):
     assert default["stream"] == built["stream"] | {"seeds": [0]}
     assert {key for key in default["files"] if key.startswith("streams/")} == {
         "streams/virecax_seed0.json"}
+
+
+@pytest.mark.parametrize("error", [
+    subprocess.CalledProcessError(128, ["git", "rev-parse", "HEAD"]),
+    FileNotFoundError("git"),
+])
+def test_build_and_stream_without_git_record_unknown_lab_commit(
+    original_csvs, data_roots, monkeypatch, error
+):
+    raw, _ = original_csvs
+
+    def fail_git(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fail_git)
+    build(raw)
+    path = manifest.MANIFESTS_DIR / "virecax.json"
+    assert json.loads(path.read_text(encoding="utf-8"))["lab_commit"] == "unknown"
+    stream.main(["--dataset", "virecax", "--batch-size", "5", "--seeds", "0"])
+    updated = json.loads(path.read_text(encoding="utf-8"))
+    assert updated["lab_commit"] == "unknown"
+    assert updated["stream"]["seeds"] == [0]

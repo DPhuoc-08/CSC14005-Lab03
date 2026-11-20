@@ -22,8 +22,12 @@ def file_metadata(path: Path, rows: int) -> dict:
 
 
 def _lab_commit() -> str:
-    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=contracts.ROOT,
-                          check=True, capture_output=True, text=True).stdout.strip()
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=contracts.ROOT,
+                                check=True, capture_output=True, text=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return commit or "unknown"
 
 
 def _label_counts(frame: pd.DataFrame) -> dict[str, int]:
