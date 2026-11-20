@@ -1,0 +1,119 @@
+# Manual facts sourced from the ViReCAX paper (s00521-026-12153-5.pdf),
+# SCImago Journal Rank, and EMSCAD dataset statistics for check_numbers.py.
+# Schema required by lab03.eval.check_numbers: each entry has `value` and `source`.
+
+sjr_nca_2025_score:
+  value: 1.067
+  source: "SCImago Journal & Country Rank (SJR 2025, checked 2026-11-20), Neural Computing and Applications, https://www.scimagojr.com/journalsearch.php?q=09410643"
+
+sjr_nca_2025_h_index:
+  value: 166
+  source: "SCImago Journal & Country Rank (SJR 2025, checked 2026-11-20), Neural Computing and Applications, https://www.scimagojr.com/journalsearch.php?q=09410643"
+
+paper_virecax_total_samples:
+  value: 12054
+  source: "Nguyen et al. (2026), Abstract p. 1 & Section 3.4 p. 9 (Table 7: 8437 + 1205 + 2412)"
+
+paper_virecax_split_counts:
+  value:
+    train: 8437
+    dev: 1205
+    test: 2412
+  source: "Nguyen et al. (2026), Table 7, p. 10"
+
+paper_iaa_final:
+  value:
+    task1_kappa: 0.60
+    task2_kappa: 0.59
+    task3_bleu2: 0.74
+    task3_bertscore: 0.73
+  source: "Nguyen et al. (2026), Abstract p. 1 & Section 3.3 p. 8"
+
+paper_rofik_emscad_acc:
+  value: 98.88
+  source: "Nguyen et al. (2026), Section 2, p. 3 (citing Rofik et al. 2024)"
+
+paper_anita_emscad_acc:
+  value: 98.0
+  source: "Nguyen et al. (2026), Section 2, p. 3 (citing Anita et al. 2021)"
+
+paper_table12_distilbert_cnn_t1:
+  value:
+    acc: 56.14
+    f1: 56.32
+    pre: 58.98
+    rec: 53.90
+  source: "Nguyen et al. (2026), Table 12, p. 18"
+
+paper_table12_visobert_lstm_t1:
+  value:
+    acc: 58.08
+    f1: 56.80
+    pre: 57.79
+    rec: 55.85
+  source: "Nguyen et al. (2026), Table 12, p. 18"
+
+paper_table12_xlmr_t1:
+  value:
+    acc: 42.50
+    f1: 19.88
+    pre: 33.33
+    rec: 14.17
+  source: "Nguyen et al. (2026), Table 12, p. 18"
+
+paper_table16_online_t1:
+  value:
+    s1_vl_e1_f1: 50.99
+    s1_vl_e5_f1: 51.89
+    s1_dc_e1_f1: 44.67
+    s1_dc_e5_f1: 46.57
+    s2_vl_e1_f1: 53.72
+    s2_vl_e5_f1: 54.10
+    s2_dc_e1_f1: 50.67
+    s2_dc_e5_f1: 49.97
+    s3_vl_e1_f1: 53.78
+    s3_vl_e5_f1: 53.05
+    s3_dc_e1_f1: 52.62
+    s3_dc_e5_f1: 50.11
+    offline_vl_f1: 55.75
+    offline_dc_f1: 53.64
+  source: "Nguyen et al. (2026), Table 16, p. 20"
+
+paper_table17_online_t2:
+  value:
+    s3_dc_e1_f1: 52.62
+    s3_vl_e5_f1: 50.32
+    offline_vl_f1: 42.90
+    offline_dc_f1: 38.55
+  source: "Nguyen et al. (2026), Table 17, p. 20"
+
+emscad_raw_and_dedup:
+  value:
+    raw_rows: 17880
+    raw_fake: 866
+    raw_fake_pct: 4.84
+    exact_dup_groups: 281
+    conflicting_groups: 0
+    dedup_dropped: 330
+    kept_rows: 17550
+    kept_fake: 856
+    kept_fake_pct: 4.88
+  source: "manifests/emscad.json & fake_job_postings.csv (Kaggle CC0; Vidros et al., 2017)"
+
+emscad_splits:
+  value:
+    train_full: 12285
+    train_sub: 8437
+    train_sub_fake: 411
+    train_sub_fake_pct: 4.87
+    dev: 1755
+    dev_fake: 86
+    dev_fake_pct: 4.90
+    test: 3510
+    test_fake: 171
+    test_fake_pct: 4.87
+    stream_init: 1687
+    stream_batches: 52
+    stream_batch_size: 128
+    stream_dropped: 94
+  source: "manifests/emscad.json & streams/emscad_seed{0,1,2}.json"
