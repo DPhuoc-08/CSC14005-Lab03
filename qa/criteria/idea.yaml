@@ -1,4 +1,4 @@
-# R-YT: chấm phần ý tưởng cải tiến (Option 2), BẢN NHÁP v0, CHƯA ĐÓNG BĂNG.
+# R-YT: chấm phần ý tưởng cải tiến (Option 2), v1, ĐÃ ĐÓNG BĂNG T6 20/11/2026 (SHA256SUMS). Muốn đổi: issue `change`, Phước duyệt, ra phiên bản mới.
 # Chấm đầu ra của L-X0 TRƯỚC mọi lần chạy thật của cải tiến (trên embedding thật). Một lượt chấm cho mỗi ứng viên.
 # Ứng viên chỉ được chạy số thật khi mọi tiêu chí là PASS. FAIL hoặc UNVERIFIED ở bất kỳ mục nào → sửa đề xuất rồi chấm lại.
 # Quy trình: qa/README.md. Phước duyệt rồi đóng băng: `shasum -a 256 qa/criteria/idea.yaml >> qa/criteria/SHA256SUMS`.
@@ -18,7 +18,7 @@ documents:
 #   - check_by: reviewer = người chấm đọc và trích; script = kiểm bằng lệnh (ghi lệnh và output vào `checked`).
 #   - Không đủ thông tin thì UNVERIFIED. UNVERIFIED không bao giờ tính là PASS.
 
-meta: {doc: R-YT, version: 1, drafted: 2026-11-18, revised: 2026-11-19, status: draft, approved_by_user: null, frozen: null}
+meta: {doc: R-YT, version: 1, drafted: 2026-11-18, revised: 2026-11-19, status: frozen, approved_by_user: DPhuoc-08, frozen: 2026-11-20}
 
 criteria:
 - {id: YT-01, check_by: reviewer, source: "Y37 (l.128)",

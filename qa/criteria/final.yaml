@@ -1,4 +1,4 @@
-# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, video, zip), BẢN NHÁP v1.1, CHƯA ĐÓNG BĂNG.
+# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, video, zip), v1.1, ĐÃ ĐÓNG BĂNG T6 20/11/2026 (SHA256SUMS). Muốn đổi: issue `change`, Phước duyệt, ra phiên bản mới.
 # Rubric của đề chỉ có 3 dòng điểm (Lab03.md l.192) và bonus (l.194-198). Cách chia thành tiêu chí con và số điểm
 # của từng tiêu chí con là DIỄN GIẢI NỘI BỘ của nhóm, không phải thang của trợ giảng. Mỗi tiêu chí con trích về mã Y
 # (Lab/Lab03/work/requirements.md). Điểm mô phỏng chỉ để tìm chỗ thiếu, không phải điểm thật.
@@ -20,7 +20,7 @@ documents:
 # check_by: script = lấy từ MECH (trích dòng MECH làm evidence) · reviewer = người chấm đọc và trích ·
 #           user = chỉ người có quyền truy cập kiểm được (Phước, ẩn danh trình duyệt) → UNVERIFIED kèm lý do nếu MECH không có.
 
-meta: {doc: R-SP, version: 1.1, drafted: 2026-11-18, revised: 2026-11-19, status: draft, approved_by_user: null, frozen: null}
+meta: {doc: R-SP, version: 1.1, drafted: 2026-11-18, revised: 2026-11-19, status: frozen, approved_by_user: DPhuoc-08, frozen: 2026-11-20}
 
 gates:
 - {id: G-01, check_by: user, source: "Y53 (l.182), Y51",
