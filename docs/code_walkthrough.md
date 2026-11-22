@@ -52,6 +52,12 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 ## Replay buffer: `strategies/replay.py` (Phúc)
 
+`replay(learner, stream, splits, cfg, logger)` (registered as `@register("replay")`) extends S2 with an episodic replay buffer (Chaudhry et al., 2019; Rolnick et al., 2019) to mitigate catastrophic forgetting and reduce version-to-version oscillation.
+
+- **Execution flow and main components.** `ReservoirBuffer(capacity, seed)` maintains a fixed-size pool of seen training IDs using Algorithm R (Vitter, 1985) with an independent generator `np.random.default_rng(seed + 1000)` so buffer sampling never perturbs the learner's minibatch shuffling relative to S2. `replay()` runs `common.init_version` on `stream.init` (producing v0) and populates the reservoir with `stream.init`. For each stream batch `k = 1..52`, it draws `min(r, len(buffer))` past IDs uniformly without replacement **before** inserting batch `k`, trains the learner on `batch_k ∪ replay_ids` for `E` epochs, evaluates dev Macro F1, logs candidate probabilities, applies S2 selection (accept iff `f1_dev > best_f1`; otherwise `restore(best_state)`), and finally inserts `batch_k` into the reservoir. The buffer is never rolled back on rejection because those posts have still been observed.
+- **Inputs, parameters, and outputs.** Inputs follow `StrategyFn`: a `Learner`, `Stream`, `Splits` (unlabeled test), config dict (`replay_size` $C$, default `512`; `replay_sample` $r$, default `128`; `batch_epochs` $E$), and `RunLogger`. Setting `replay_size = 0` reduces the strategy exactly to S2.
+- **Intermediate outputs and predictions.** At every version `v0..v52`, `record_version` saves candidate `dev` and `test` probability arrays to `runs/<run_id>/probs/{dev,test}_v<k>.npy` before any restore and appends a row to `versions.csv`; `test_labels.parquet` is never accessed.
+
 ## EMA: `strategies/ema.py` (Phước)
 
 ## Evaluation and reporting: `eval/` (Hiệp)
