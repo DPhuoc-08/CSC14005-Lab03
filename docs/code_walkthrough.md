@@ -35,7 +35,20 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 ## Transformer learner: `learners/transformer.py` (Khang)
 
-## Strategies S1–S3: `strategies/s1_s3.py` (Phúc)
+## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
+
+The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.
+
+**Entry point.** `python -m lab03.run configs/<ds>/<strategy>_e<E>_<learner>.yaml --seed <k>` loads the splits (`Splits.load`, test without labels), the stream `streams/<ds>_seed<k>.json`, and the learner named by `learner:` (`dummy`, `distilbert-cnn`, `visobert-lstm`). It sets the seed of `random`, `numpy` and `torch` (K4), and creates `runs/<run_id>/`. The run's `config.yaml` is the experiment config plus `manifest_sha256`, the SHA-256 of `manifests/<ds>.json`, which `eval/report.py` checks. `meta.yaml` stores the commit, the Python and library versions and the machine type. These change with the environment, so they stay out of `config.yaml`, and the same config and seed always give the same `run_id`. An existing run is never overwritten unless `--overwrite` is given.
+
+**Initial and offline training** (`common.train_initial`). As in `baseline/functions.py:81-157`: up to 20 epochs, one `fit(epochs=1)` call per epoch, the dev loss (mean `-log p(y)` from `predict_proba`) after each epoch, a `snapshot()` of the best epoch, and a stop after 5 epochs without improvement. The best snapshot is restored at the end. If the learner has `reset_optimizer()`, it is called, so the online phase starts with a fresh Adam as in `model_2n.py:319`. `offline` trains this way on the whole stream (initial set + 52 batches) and writes a single version v0.
+
+**Online loop** (`s1_s3._online`). Version v0 is `train_initial` on `stream.init`. For each batch k = 1..52 the learner continues from the current model for E epochs (E = 1 or 5). The candidate's dev Macro F1 is computed (sklearn `average="macro"`), and `record_version` saves the candidate's dev and test probabilities and one row of `versions.csv` (`version, n_seen, accepted, f1_dev, train_sec`). The serving model is then decided:
+- **S1** always accepts the candidate (`online_training_1.py:45-48`).
+- **S2** accepts only if the candidate's dev F1 is strictly higher than the best so far, v0 included; a tie keeps the old model (K6). Otherwise it `restore()`s the best weights. The optimizer state is not restored (`model_2n.py:531-542`).
+- **S3** trains on the 4 most recent batches merged (512 posts) instead of batch k when k is a multiple of M = 4, and on batch k otherwise. After every update it selects on dev like S2 (`online_training_3.py:51, 69-89`, D3). The original code also skips the first post of the stream (D12); we do not reproduce that (K7).
+
+Probabilities are always those of the **candidate** k, saved before any restore, so the evaluation can rebuild the serving model at every version from `accepted` (`eval/metrics.serving_versions`). No strategy reads `test_labels.parquet`; a test runs `run.py` end to end with file access to it set to fail.
 
 ## Replay buffer: `strategies/replay.py` (Phúc)
 
