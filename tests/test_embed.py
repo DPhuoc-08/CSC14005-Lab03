@@ -73,3 +73,48 @@ def test_truncation_counted_before_cut(tiny_cache):
 
     tok = AutoTokenizer.from_pretrained(TINY)
     assert embed.count_tokens(tok, ["a " * 600])[0] > embed.MAX_LENGTH
+
+
+# ---------------------------------------------------------------- K9: trọng số thiếu trong checkpoint
+TINY_XLMR = "hf-internal-testing/tiny-xlm-roberta"  # giống ViSoBERT: checkpoint không có pooler.dense.*
+
+
+def _need_hf():
+    pytest.importorskip("torch", reason="torch not installed (GPU requirements only)")
+    pytest.importorskip("transformers", reason="transformers not installed (GPU requirements only)")
+
+
+def test_missing_pooler_is_initialised_reproducibly():
+    _need_hf()
+    import torch
+
+    try:
+        m1, missing1, sha1_ = embed.load_encoder(TINY_XLMR)
+    except OSError as exc:
+        pytest.skip(f"cannot download {TINY_XLMR}: {exc}")
+    before = torch.random.get_rng_state()
+    m2, missing2, sha2_ = embed.load_encoder(TINY_XLMR)
+    assert torch.equal(torch.random.get_rng_state(), before)  # RNG chung không bị đổi
+    assert missing1 == missing2 == ["pooler.dense.bias", "pooler.dense.weight"]
+    assert sha1_ == sha2_ and sha1_ is not None
+    assert torch.equal(m1.pooler.dense.weight, m2.pooler.dense.weight)
+    assert not any(p.requires_grad for p in m1.parameters())
+
+
+def test_manifest_records_random_init(toy_splits, tmp_path):
+    _need_hf()
+    try:
+        manifest = embed.build_cache(toy_splits, TINY_XLMR, tmp_path / "cache", bb="tinyxlmr", batch_size=16,
+                                     device="cpu", manifest_dir=tmp_path / "manifests", max_length=64)
+    except OSError as exc:
+        pytest.skip(f"cannot download {TINY_XLMR}: {exc}")
+    assert manifest["missing_keys"] == ["pooler.dense.bias", "pooler.dense.weight"]
+    assert manifest["random_init_seed"] == embed.INIT_SEED and len(manifest["random_init_sha256"]) == 64
+    again = embed.build_cache(toy_splits, TINY_XLMR, tmp_path / "cache2", bb="tinyxlmr", batch_size=16,
+                              device="cpu", manifest_dir=tmp_path / "manifests2", max_length=64)
+    assert again["npy_sha256"] == manifest["npy_sha256"]  # cùng seed thì cùng cache
+
+
+def test_distilbert_manifest_has_no_random_init(tiny_cache):
+    _, _, manifest = tiny_cache
+    assert manifest["missing_keys"] == [] and manifest["random_init_seed"] is None
