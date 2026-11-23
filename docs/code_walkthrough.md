@@ -54,4 +54,12 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 ## EMA: `strategies/ema.py` (Phước)
 
+Improvement 2 serves an exponential moving average of the weights instead of the latest weights (Polyak and Juditsky, 1992; Izmailov et al., 2018). The weights θ that learn follow S1 exactly: every batch is learned, and dev labels are never used to choose a version. The served model θ̄ starts as θ̄_0 = θ_0, and after update k it becomes θ̄_k = α·θ̄_(k−1) + (1−α)·θ_k, with α = `ema_decay` (default 0.7).
+
+**One version.** After `fit` on batch k: `theta = snapshot()` (θ_k), `theta_bar = average_states(theta_bar, theta, α)`, `restore(theta_bar)`, save the dev/test probabilities and the `versions.csv` row of θ̄_k with `accepted = 1`, then `restore(theta)` so learning continues on θ_k. `restore` only loads weights, so the optimizer state is untouched. `train_sec` includes the copy and the averaging, so the cost is compared fairly with S1.
+
+**`average_states`** works on any snapshot: nested dicts, `numpy` float arrays, `torch` float tensors (state dicts of the transformer learner), and `sklearn` classifiers with `coef_`/`intercept_` (the dummy learner). Integer and boolean entries (step counters, flags) are taken from the newest snapshot. Inputs are never modified.
+
+**Checks.** α = 0 gives the same probabilities as S1; α = 1 keeps v0 at every version; the learning weights end identical to S1 with the same seed. Configs are named `ema_e<E>_a<α without the dot>` (for example `ema_e5_a07`), because a dot would break the `facts.yaml` keys.
+
 ## Evaluation and reporting: `eval/` (Hiệp)
