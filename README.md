@@ -22,7 +22,7 @@ pytest -q
 | Dataset | Access | Location after preparation |
 |---|---|---|
 | ViReCAX | Not redistributable. Request it from the authors (User Agreement in the original repo). For grading, a copy is shared privately with the teaching assistant: *TODO link* | `data/virecax/` |
-| EMSCAD | Public: *TODO link* | `data/emscad/` |
+| EMSCAD | Public (CC0): [Kaggle, Real / Fake Job Posting Prediction](https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction), file `fake_job_postings.csv` | `data/emscad/` |
 
 Test labels are stored separately in `data/<ds>/test_labels.parquet` and are read only by `python -m lab03.eval.report --unlock-test`.
 
@@ -46,7 +46,13 @@ docs/code_walkthrough.md
 ## Data preparation and embedding cache
 
 ```bash
-# TODO (L-I1, L-I2): data preparation commands (virecax, emscad) and the 20% / 80% stream split.
+# All commands run from the repository root; PYTHONPATH=src makes `lab03` importable (set it with $env:PYTHONPATH="src" on Windows).
+# ViReCAX: put the authors' original train.csv, dev.csv, test.csv in a private directory.
+PYTHONPATH=src python -m lab03.data.virecax --raw-dir /path/to/authorized-original-splits
+PYTHONPATH=src python -m lab03.data.emscad  --raw-path data/raw_emscad/fake_job_postings.csv
+# 20% initial set + 52 batches of 128, seeds 0, 1, 2 (writes streams/<ds>_seed<k>.json):
+PYTHONPATH=src python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
+PYTHONPATH=src python -m lab03.data.stream --dataset emscad  --batch-size 128 --seeds 0 1 2
 # Embedding cache for the frozen encoder (GPU; Kaggle notebook: notebooks/embed_gpu.ipynb):
 python -m lab03.embed --dataset virecax --backbone distilbert-base-multilingual-cased --out cache/
 python -m lab03.embed --dataset emscad  --backbone distilbert-base-multilingual-cased --out cache/
@@ -60,7 +66,16 @@ The cache is large and is not in the repository or the submission zip. Either do
 python -m lab03.run configs/<file>.yaml --seed 0     # writes runs/<run_id>/
 ```
 
-One YAML per experiment in `configs/`, committed before the run (see `configs/example.yaml` for every key). Every run directory holds `config.yaml`, `versions.csv`, `meta.yaml` and `probs/`. *TODO (after L-M2 and L-X1/L-X2): list of configurations and which table each one feeds.*
+One YAML per experiment in `configs/`, committed before the run (see `configs/example.yaml` for every key). Every run directory holds `config.yaml`, `versions.csv`, `meta.yaml` and `probs/`. Configurations, one file per `configs/<dataset>/<name>.yaml`:
+
+| Name pattern | Strategy | Feeds |
+|---|---|---|
+| `offline` | offline 100% | main table |
+| `s1_e{1,5}`, `s2_e{1,5}`, `s3_e{1,5}` | S1, S2, S3 with E epochs per batch | main table, Table 16 reproduction |
+| `replay_e{1,5}_c<C>` | S2 with a replay buffer of C examples | main table, ablation |
+| `ema_e{1,5}_a<alpha>` | EMA of weights as the serving model | main table, ablation |
+
+The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests only. The "Offline 20%" row of the main table is version 0 of the S1 runs and needs no separate run.
 
 ## Reproducing the results
 
@@ -76,7 +91,15 @@ python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <report.pdf> --vi
 
 | Report item | Command | Output |
 |---|---|---|
-| *TODO (L-R3, after #16): one row per table and figure of the report* | | `reports/tables/*`, `reports/figures/*` |
+| Main table (offline 20%, offline 100%, S1-S3 x E, replay, EMA) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
+| Paired-bootstrap differences | same command; pairs from `reports/comparisons.yaml` | `reports/tables/<ds>_<split>_comparisons.{csv,md}` |
+| Ablation (buffer size C, alpha), dev only | same command | `reports/tables/ablation_<ds>_dev.{csv,md}` |
+| Oracle gap and ECE | same command | `reports/tables/diag_<ds>_<split>.{csv,md}` |
+| Table 16 reproduction | same command after the ViReCAX unlock; paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.{csv,md}` |
+| F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
+| Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
+
+The one-command rows assume the evaluation module of PR #34 and the runs of #14, #15, #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
 
 The test labels of each dataset may be unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
 
