@@ -3,8 +3,9 @@
     python -m lab03.eval.check_numbers --pdf drafts/2026-12-06.pdf --facts reports/facts.yaml \
         [--manual reports/facts_manual.yaml] --out qa-private/out/numbers.json
 
-Mọi số thập phân trong PDF phải khớp một giá trị trong facts, hoặc (làm tròn) ×100 hai chữ số (dạng %),
-hoặc giá trị gốc làm tròn 4 chữ số; không khớp thì vào `unsourced`. Thoát mã 1 nếu còn số không nguồn.
+Mọi số thập phân trong PDF phải khớp, KÈM DẤU, một giá trị v trong facts ở một trong ba dạng:
+`round(v*100, 2)` (dạng %), `round(v, 4)` hoặc `round(v, 2)`; không khớp thì vào `unsourced`.
+Số âm trong PDF chỉ khớp giá trị âm (0.0123 không khớp -0.0123). Thoát mã 1 nếu còn số không nguồn.
 
 facts_manual.yaml: mỗi mục `{value: <số hoặc danh sách số>, source: "<nguồn>"}`; thiếu `source` là lỗi.
 """
@@ -64,7 +65,7 @@ def allowed_forms(values: list[float]) -> set[float]:
     forms: set[float] = set()
     for v in values:
         for f in (round(v * 100, 2), round(v, 4), round(v, 2)):
-            forms.add(abs(round(f, 6)))
+            forms.add(round(f, 6))
     return forms
 
 
@@ -78,8 +79,8 @@ def extract_numbers(pdf_path: Path) -> list[dict]:
                 if LABEL_BEFORE.search(before) or (not before.strip() and HEADING_AFTER.match(after)):
                     continue
                 raw = m.group(0)
-                value = abs(float(raw.replace("−", "-")))
-                found.append({"text": raw.lstrip("-−"), "value": value, "page": page_no,
+                value = float(raw.replace("−", "-"))
+                found.append({"text": raw, "value": value, "page": page_no,
                               "context": line.strip()[:120]})
     return found
 

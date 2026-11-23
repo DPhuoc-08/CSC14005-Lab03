@@ -47,7 +47,7 @@ def lab(tmp_path):
         y_dev, y_test, k = labels[ds]
         for strategy, noise in (("s1", 2.0), ("s2", 1.0)):
             for seed in range(3):
-                cfg = {"dataset": ds, "strategy": strategy, "batch_epochs": 1, "learner": "dummy",
+                cfg = {"dataset": ds, "strategy": strategy, "batch_epochs": 1, "learner": "distilbert-cnn",
                        "manifest_sha256": shas[ds]}
                 lg = contracts.RunLogger(cfg, seed, root=paths.runs)
                 for v in range(N_VERSIONS):
@@ -262,3 +262,73 @@ def test_check_numbers_manual_requires_source(tmp_path):
     (tmp_path / "manual.yaml").write_text("x: {value: 1.5}\n", encoding="utf-8")
     with pytest.raises(SystemExit):
         check_numbers.load_allowed(tmp_path / "facts.yaml", tmp_path / "manual.yaml")
+
+
+# ---------------------------------------------------------------- sửa theo review PR #34
+def test_config_name_and_split_key():
+    assert report.config_name({"strategy": "ema", "batch_epochs": 5, "variant": "a0.7"}) == "ema_e5_a0.7"
+    assert report.config_name({"strategy": "s2", "batch_epochs": 1, "learner": "dummy"}) == "s2_e1_dummy"
+    assert report.config_name({"strategy": "s2", "batch_epochs": 1, "learner": "distilbert-cnn"}) == "s2_e1"
+    assert report.config_name({"strategy": "s2", "name": "custom", "learner": "dummy"}) == "custom"
+    assert report.split_key("virecax.ema_e5_a0.7.test.macro_f1") == ("virecax", "ema_e5_a0.7", "test")
+    assert report.split_key("emscad.ema_e5_a0.7_vs_s2_e5.dev.diff_macro_f1") == (
+        "emscad", "ema_e5_a0.7_vs_s2_e5", "dev")
+
+
+def test_dotted_config_name_survives_second_dataset_unlock(lab):
+    paths, labels = lab
+    y_dev, y_test, k = labels["emscad"]
+    sha = hashlib.sha256((paths.manifests / "emscad.json").read_bytes()).hexdigest()
+    rng = np.random.default_rng(5)
+    for seed in range(3):
+        cfg = {"dataset": "emscad", "strategy": "ema", "batch_epochs": 5, "variant": "a0.7",
+               "learner": "distilbert-cnn", "manifest_sha256": sha}
+        lg = contracts.RunLogger(cfg, seed, root=paths.runs)
+        for v in range(N_VERSIONS):
+            lg.log_version(v, 100 * v, accepted=True, f1_dev=0.5, train_sec=0.1)
+            lg.save_probs("dev", v, _probs(rng, y_dev, k, 1.0))
+            lg.save_probs("test", v, _probs(rng, y_test, k, 1.0))
+    report.generate(paths, unlock_dataset="emscad", n_boot=50)
+    key = "emscad.ema_e5_a0.7.test.macro_f1"
+    first = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
+    assert key in first
+    report.generate(paths, unlock_dataset="virecax", n_boot=50)  # EMSCAD không tính lại: số test phải được giữ
+    second = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
+    assert second[key] == first[key]
+
+
+def test_dummy_and_real_runs_do_not_collide(lab):
+    paths, labels = lab
+    y_dev, y_test, k = labels["emscad"]
+    sha = hashlib.sha256((paths.manifests / "emscad.json").read_bytes()).hexdigest()
+    rng = np.random.default_rng(6)
+    for seed in range(3):
+        cfg = {"dataset": "emscad", "strategy": "s2", "batch_epochs": 1, "learner": "dummy", "manifest_sha256": sha}
+        lg = contracts.RunLogger(cfg, seed, root=paths.runs)
+        for v in range(N_VERSIONS):
+            lg.log_version(v, 100 * v, accepted=True, f1_dev=0.5, train_sec=0.1)
+            lg.save_probs("dev", v, _probs(rng, y_dev, k, 1.0))
+            lg.save_probs("test", v, _probs(rng, y_test, k, 1.0))
+    facts = report.generate(paths, n_boot=50)
+    assert "emscad.s2_e1.dev.macro_f1" in facts and "emscad.s2_e1_dummy.dev.macro_f1" in facts
+
+
+def test_failed_computation_does_not_write_unlock_log(lab, monkeypatch):
+    paths, _ = lab
+
+    def boom(*a, **k):
+        raise RuntimeError("missing probs")
+
+    monkeypatch.setattr(report, "compute_split", boom)
+    with pytest.raises(RuntimeError):
+        report.generate(paths, unlock_dataset="emscad", n_boot=50)
+    assert not (paths.reports / report.UNLOCK_LOG).exists()
+
+
+def test_check_numbers_is_sign_sensitive(tmp_path):
+    facts = {"_meta": {}, "emscad.a_vs_b.dev.diff_macro_f1": {
+        "mean": -0.0123, "ci_low": -0.031, "ci_high": 0.004, "B": 10000, "runs_a": [], "runs_b": []}}
+    (tmp_path / "facts.yaml").write_text(yaml.safe_dump(facts), encoding="utf-8")
+    make_pdf(tmp_path / "r.pdf", ["Difference -0.0123 and CI [-3.1, 0.4].", "Wrong sign 0.0123 here and -0.4 too."])
+    res = check_numbers.check(tmp_path / "r.pdf", tmp_path / "facts.yaml", None)
+    assert [u["text"] for u in res["unsourced"]] == ["0.0123", "-0.4"]

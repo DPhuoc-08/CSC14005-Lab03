@@ -6,7 +6,10 @@
 
 Quy ước:
 - Tên cấu hình (khóa trong facts) = `name` trong config.yaml nếu có, không thì
-  `<strategy>[_e<batch_epochs>][_<variant>]`, ví dụ `s2_e1`.
+  `<strategy>[_e<batch_epochs>][_<variant>][_dummy]`, ví dụ `s2_e1`, `ema_e5_a0.7`, `s2_e1_dummy`.
+  Hậu tố `_dummy` có khi `learner: dummy`, để lần chạy giả không trùng tên với lần chạy thật cùng chiến lược.
+  Tên có thể chứa dấu chấm; khóa facts là `<ds>.<tên>.<split>.<chỉ số>` và được tách từ hai đầu
+  (xem `split_key`), không tách theo mọi dấu chấm.
 - Mô hình phục vụ ở phiên bản k: xem metrics.serving_versions. Số "cuối" là mô hình phục vụ sau lô cuối.
 - Lần chạy có `manifest_sha256` (trong config.yaml) khác SHA-256 của `manifests/<ds>.json` hiện hành,
   hoặc thiếu khóa này, thì cả báo cáo dừng với lỗi (không âm thầm bỏ lần chạy đó).
@@ -79,7 +82,16 @@ def config_name(cfg: dict) -> str:
         name += f"_e{cfg['batch_epochs']}"
     if cfg.get("variant"):
         name += f"_{cfg['variant']}"
+    if cfg.get("learner") == "dummy":
+        name += "_dummy"
     return name
+
+
+def split_key(key: str) -> tuple[str, str, str]:
+    """Khóa facts `<ds>.<tên>.<split>.<chỉ số>` -> (ds, tên, split); tên cấu hình được phép có dấu chấm."""
+    ds, rest = key.split(".", 1)
+    name, split, _metric = rest.rsplit(".", 2)
+    return ds, name, split
 
 
 def _sha256(path: Path) -> str:
@@ -262,7 +274,7 @@ def write_tables(out_dir: Path, dataset: str, split: str, table: dict, facts: di
     prefix = f"{dataset}."
     comp = [(k, v) for k, v in facts.items() if k.startswith(prefix) and k.endswith(f".{split}.diff_macro_f1")]
     if comp:
-        crows = [{"comparison": k.split(".")[1], "diff_macro_f1": v["mean"], "ci_low": v["ci_low"],
+        crows = [{"comparison": split_key(k)[1], "diff_macro_f1": v["mean"], "ci_low": v["ci_low"],
                   "ci_high": v["ci_high"], "B": v["B"],
                   "excludes_zero": not (v["ci_low"] <= 0 <= v["ci_high"])} for k, v in comp]
         cdf = pd.DataFrame(crows)
@@ -333,10 +345,13 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         if ds == unlock_dataset:
             y_test, labels_sha = read_test_labels(paths, ds)
             todo.append(("test", y_test))
+        computed = []
+        for split, y in todo:  # tính hết trước; lỗi ở đây thì chưa ghi log mở khóa
+            computed.append((split,) + compute_split(paths, ds, split, y, by_name, pairs, n_boot))
+        if ds == unlock_dataset:
             append_unlock_log(log_path, ds, labels_sha, [r.id for rs in by_name.values() for r in rs], reason)
             unlocked[ds] = True
-        for split, y in todo:
-            f, table, plots = compute_split(paths, ds, split, y, by_name, pairs, n_boot)
+        for split, f, table, plots in computed:
             facts.update(f)
             write_tables(reports / "tables", ds, split, table, f)
             write_figure(reports / "figures", ds, split, plots)
@@ -345,7 +360,7 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
     for key, val in old.items():
         if key == "_meta":
             continue
-        ds, _, split = key.split(".")[:3]
+        ds, _, split = split_key(key)
         if split == "test" and unlocked.get(ds) and ds != unlock_dataset and key not in facts:
             facts[key] = val
 
