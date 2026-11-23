@@ -1,0 +1,182 @@
+"""Test scripts/check_submission.py bằng zip và PDF giả (issue #24)."""
+import importlib.util
+import json
+import zipfile
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_submission.py"
+spec = importlib.util.spec_from_file_location("check_submission", SCRIPT)
+cs = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cs)
+
+GOOD_LINES = ["Abstract", "I. INTRODUCTION", "II. Related Work", "III. Proposed Method",
+              "IV. Experimental Setup", "V. Results and Discussion", "VI. Conclusion", "References"]
+
+
+def make_pdf(path: Path, lines: list[str]) -> Path:
+    """PDF một trang, mỗi dòng một lệnh Tj; đủ để pypdf trích text."""
+    esc = lambda s: s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    content = "BT /F1 12 Tf 14 TL 50 780 Td " + " ".join(f"({esc(s)}) Tj T*" for s in lines) + " ET"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Contents 4 0 R "
+            "/Resources << /Font << /F1 5 0 R >> >> >>",
+            f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, body in enumerate(objs, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n{body}\nendobj\n".encode("latin-1")
+    xref = len(out)
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(out)
+    return path
+
+
+def make_zip(path: Path, extra: dict | None = None, drop: tuple = ()) -> Path:
+    files = {"code/README.md": "# readme\n", "code/src/lab03/__init__.py": "",
+             "report.pdf": b"%PDF-1.4 fake", "video.txt": "https://youtu.be/abc123\n",
+             "code/reports/registry.csv": "a,b\n"}
+    files.update(extra or {})
+    for d in drop:
+        files.pop(d)
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, data in files.items():
+            zf.writestr(name, data)
+    return path
+
+
+def by_id(checks):
+    return {c["id"]: c for c in checks}
+
+
+@pytest.fixture
+def no_ffprobe(monkeypatch):
+    monkeypatch.setattr(cs.shutil, "which", lambda _: None)
+
+
+def test_pdf_helper_roundtrip(tmp_path):
+    text = cs.pdf_text(make_pdf(tmp_path / "a.pdf", ["Hello (world)", "Second line"]))
+    assert "Hello (world)" in text and "Second line" in text
+
+
+def test_all_pass_with_clean_package(tmp_path, no_ffprobe):
+    z = make_zip(tmp_path / "[Group07].zip")
+    pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    (tmp_path / "v.mp4").write_bytes(b"x")
+    checks = by_id(cs.run_checks(z, pdf, tmp_path / "v.mp4", "07"))
+    assert {k: v["status"] for k, v in checks.items()} == {
+        "zip_name": "PASS", "zip_layout": "PASS", "forbidden_files": "PASS",
+        "video_duration": "UNVERIFIED", "pdf_headings": "PASS", "pii": "PASS"}
+
+
+@pytest.mark.parametrize("name,status", [("[Group07].zip", "PASS"), ("[Group7].zip", "FAIL"),
+                                         ("Group07.zip", "FAIL"), ("[Group07] .zip", "FAIL"),
+                                         ("[Group08].zip", "FAIL")])
+def test_zip_name(name, status):
+    assert cs.check_zip_name(Path(name), "07")["status"] == status
+
+
+def test_layout_problems(tmp_path):
+    z = make_zip(tmp_path / "[Group07].zip", drop=("code/README.md", "video.txt"),
+                 extra={"extra.pdf": b"%PDF"})
+    with zipfile.ZipFile(z) as zf:
+        c = cs.check_zip_layout(zf.namelist(), cs.read_zip_texts(zf))
+    assert c["status"] == "FAIL"
+    for piece in ("code/README.md", "exactly one PDF", "link file"):
+        assert piece in c["detail"]
+
+
+def test_link_file_needs_url(tmp_path):
+    z = make_zip(tmp_path / "[Group07].zip", extra={"video.txt": "no link here"})
+    with zipfile.ZipFile(z) as zf:
+        assert cs.check_zip_layout(zf.namelist(), cs.read_zip_texts(zf))["status"] == "FAIL"
+
+
+def test_forbidden_files():
+    ok = ["code/src/a.py", "code/reports/registry.csv", "reports/registry.csv", "code/src/cachetools.py"]
+    assert cs.check_forbidden(ok)["status"] == "PASS"
+    bad = cs.check_forbidden(ok + ["code/data/x.parquet", "code/cache/e.npy", "code/runs/a.csv", "other/registry.csv.bak.csv"])
+    assert bad["status"] == "FAIL"
+    for piece in ("x.parquet", "cache/e.npy", "runs/a.csv", "registry.csv.bak.csv"):
+        assert piece in bad["detail"]
+
+
+def test_video_unverified_without_ffprobe(tmp_path, no_ffprobe):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"x")
+    assert cs.check_video(v)["status"] == "UNVERIFIED"
+    assert cs.check_video(None)["status"] == "UNVERIFIED"
+    assert cs.check_video(tmp_path / "missing.mp4")["status"] == "FAIL"
+
+
+@pytest.mark.parametrize("seconds,status", [(1800.0, "PASS"), (1800.5, "FAIL"), (12.0, "PASS")])
+def test_video_duration(tmp_path, monkeypatch, seconds, status):
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"x")
+    monkeypatch.setattr(cs, "probe_duration", lambda _: seconds)
+    assert cs.check_video(v)["status"] == status
+
+
+def test_headings(tmp_path):
+    assert cs.check_headings(cs.pdf_text(make_pdf(tmp_path / "a.pdf", GOOD_LINES)))["status"] == "PASS"
+    lines = [x for x in GOOD_LINES if "Related" not in x and "Conclusion" not in x]
+    c = cs.check_headings(cs.pdf_text(make_pdf(tmp_path / "b.pdf", lines)))
+    assert c["status"] == "FAIL" and "Related Work" in c["detail"] and "Conclusion" in c["detail"]
+
+
+def test_headings_numbering_styles():
+    text = "1 Abstract\n2. Introduction\nB. Related Work\nProposed method\nExperimental setup\nresults and discussion\nConclusion\nReferences"
+    assert cs.find_headings(text)[1] == []
+    # từ xuất hiện giữa câu không tính là tiêu đề
+    assert "Conclusion" in cs.find_headings("In conclusion we see\n")[1]
+
+
+@pytest.mark.parametrize("text,kinds", [
+    ("call 0912345678 now", ["phone"]),
+    ("call 091 234 5678", ["phone"]),
+    ("call +84 912 345 678", ["phone"]),
+    ("call 0912.345.678", ["phone"]),
+    ("mail a.b+c@example.com", ["email"]),
+    ("macro F1 0.912345678 and 0.8123", []),            # số thực, không phải SĐT
+    ("sha 0912345678abcdef", []),                       # dính chữ
+    ("id 1234567890123", []),
+    ("seed 42, 20 samples, F1 0.8123 ± 0.0041", []),
+])
+def test_pii_patterns(text, kinds):
+    assert [k for k, _ in cs.find_pii(text)] == kinds
+
+
+def test_pii_reports_masked_location(tmp_path):
+    c = cs.check_pii({"zip:code/README.md": "contact hiep@example.com", "pdf:r.pdf": "clean"})
+    assert c["status"] == "FAIL"
+    assert "zip:code/README.md" in c["detail"] and "hiep@example.com" not in c["detail"]
+
+
+def test_main_writes_json_and_exit_code(tmp_path, no_ffprobe):
+    good = make_zip(tmp_path / "[Group07].zip")
+    pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    out = tmp_path / "out" / "s.json"
+    assert cs.main(["--zip", str(good), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 0
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["summary"] == {"pass": 5, "fail": 0, "unverified": 1}
+
+    bad = make_zip(tmp_path / "[Group09].zip", extra={"code/data/t.parquet": b"x", "code/README.md": "0912345678"})
+    assert cs.main(["--zip", str(bad), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 1
+    statuses = {c["id"]: c["status"] for c in json.loads(out.read_text(encoding="utf-8"))["checks"]}
+    assert statuses["zip_name"] == statuses["forbidden_files"] == statuses["pii"] == "FAIL"
+
+
+def test_main_survives_corrupt_inputs(tmp_path, no_ffprobe):
+    z = tmp_path / "[Group07].zip"
+    z.write_bytes(b"not a zip")
+    pdf = tmp_path / "r.pdf"
+    pdf.write_bytes(b"not a pdf")
+    out = tmp_path / "s.json"
+    assert cs.main(["--zip", str(z), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 1
+    statuses = {c["id"]: c["status"] for c in json.loads(out.read_text(encoding="utf-8"))["checks"]}
+    assert statuses["zip_layout"] == statuses["pdf_headings"] == "FAIL"
