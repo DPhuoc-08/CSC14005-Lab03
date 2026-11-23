@@ -1,0 +1,95 @@
+"""Test bảng và hình cuối (#16): bố cục bảng chính, offline20, ablation, final_choice, repro. Dùng fixture `lab` của test_eval."""
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from lab03 import contracts
+from lab03.eval import final_tables, report
+from test_eval import N_DEV, N_TEST, N_VERSIONS, _probs, lab  # noqa: F401  (fixture)
+
+
+def _add_runs(paths, labels, ds, strategy, extra, seeds=(0, 1, 2)):
+    y_dev, y_test, k = labels[ds]
+    rng = np.random.default_rng(5)
+    sha = report._sha256(paths.manifests / f"{ds}.json")
+    for seed in seeds:
+        cfg = {"dataset": ds, "strategy": strategy, "batch_epochs": 1, "learner": "distilbert-cnn",
+               "manifest_sha256": sha, **extra}
+        lg = contracts.RunLogger(cfg, seed, root=paths.runs)
+        for v in range(N_VERSIONS):
+            lg.log_version(v, 100 * v, accepted=True, f1_dev=0.5, train_sec=0.2 * (v + 1))
+            lg.save_probs("dev", v, _probs(rng, y_dev, k, 1.0))
+            lg.save_probs("test", v, _probs(rng, y_test, k, 1.0))
+
+
+def _md(paths, name):
+    return (paths.reports / "tables" / name).read_text(encoding="utf-8")
+
+
+def test_main_table_rows_columns_and_offline20(lab):
+    paths, labels = lab
+    report.generate(paths, n_boot=50)
+    for ds in ("emscad", "virecax"):
+        df = pd.read_csv(paths.reports / "tables" / f"main_{ds}_dev.csv")
+        assert list(df["row"]) == ["Offline 20% (v0)", "S1, E=1", "S2, E=1"]
+        assert ("f1_fake_mean" in df.columns) == (ds == "emscad") and ("pr_auc_mean" in df.columns) == (ds == "emscad")
+        assert (paths.reports / "figures" / f"main_{ds}_dev_f1_seed0.png").exists()
+        assert (paths.reports / "tables" / f"diag_{ds}_dev.csv").exists()
+    facts = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
+    assert facts["emscad.offline20.dev.macro_f1"]["n_seeds"] == 3
+    # offline20 là đúng v0 của S1: không có cập nhật nên không có s/update; S1 thì có (train_sec = 0.1)
+    assert "emscad.offline20.dev.sec_per_update" not in facts
+    assert facts["emscad.s1_e1.dev.sec_per_update"]["mean"] == pytest.approx(0.1)
+    df = pd.read_csv(paths.reports / "tables" / "main_emscad_dev.csv")
+    assert pd.isna(df.loc[0, "sec_per_update_mean"])
+    assert "–" in _md(paths, "main_emscad_dev.md").splitlines()[2]
+
+
+def test_offline20_matches_v0_of_s1(lab):
+    paths, labels = lab
+    report.generate(paths, n_boot=50)
+    facts = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
+    from sklearn.metrics import f1_score
+    y = labels["virecax"][0]
+    runs = [r for r in report.load_runs(paths) if r.dataset == "virecax" and r.name == "s1_e1"]
+    expect = np.mean([f1_score(y, np.load(r.dir / "probs" / "dev_v0.npy").argmax(1), average="macro") for r in runs])
+    assert facts["virecax.offline20.dev.macro_f1"]["mean"] == pytest.approx(expect, abs=1e-4)
+
+
+def test_ablation_and_ambiguous_choice(lab):
+    paths, labels = lab
+    for size in (256, 512):
+        _add_runs(paths, labels, "virecax", "replay", {"replay_size": size, "variant": f"c{size}"})
+    report.generate(paths, n_boot=50)  # dev: chỉ cảnh báo
+    abl = pd.read_csv(paths.reports / "tables" / "ablation_virecax_dev.csv")
+    assert sorted(abl["buffer size C"]) == [256, 512]
+    main = pd.read_csv(paths.reports / "tables" / "main_virecax_dev.csv")
+    assert sum(r.startswith("Replay") for r in main["row"]) == 2
+    # mở khóa test mà chưa chọn C*: lỗi, và không ghi log mở khóa
+    with pytest.raises(SystemExit, match="final_choice"):
+        report.generate(paths, unlock_dataset="virecax", n_boot=50)
+    assert not (paths.reports / report.UNLOCK_LOG).exists()
+    (paths.reports / "final_choice.yaml").write_text(
+        yaml.safe_dump({"virecax": {"replay": ["replay_e1_c512"]}}), encoding="utf-8")
+    report.generate(paths, unlock_dataset="virecax", n_boot=50)
+    main = pd.read_csv(paths.reports / "tables" / "main_virecax_test.csv")
+    assert [r for r in main["row"] if r.startswith("Replay")] == ["Replay, E=1 (replay_e1_c512)"]
+    assert not (paths.reports / "tables" / "ablation_virecax_test.csv").exists()
+
+
+def test_repro_table(lab):
+    paths, labels = lab
+    paths.reports.mkdir(exist_ok=True)
+    spec = [{"row": "S1, E=1", "config": "s1_e1",
+             "paper": {"macro_f1": 0.5, "accuracy": 0.6, "macro_precision": None, "macro_recall": 0.4}}]
+    (paths.reports / "paper_table16.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    report.generate(paths, n_boot=50)
+    assert not (paths.reports / "tables" / "repro_virecax_test.csv").exists()  # chưa mở khóa test
+    report.generate(paths, unlock_dataset="virecax", n_boot=50)
+    df = pd.read_csv(paths.reports / "tables" / "repro_virecax_test.csv")
+    facts = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
+    ours = facts["virecax.s1_e1.test.macro_f1"]["mean"]
+    assert df.loc[0, "macro_f1_diff"] == pytest.approx(ours - 0.5, abs=1e-4)
+    assert pd.isna(df.loc[0, "macro_precision_diff"])
+    assert not (paths.reports / "tables" / "repro_emscad_test.csv").exists()
