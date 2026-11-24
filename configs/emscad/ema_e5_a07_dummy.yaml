@@ -1,0 +1,11 @@
+# EMA (L-X2) trên mô hình giả (L-I4), emscad; chạy thử trước R-YT. Tên không có dấu chấm (khóa facts.yaml).
+dataset: emscad
+learner: dummy
+strategy: ema
+variant: a07
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5
+batch_epochs: 5
+ema_decay: 0.7
