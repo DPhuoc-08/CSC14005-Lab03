@@ -1,4 +1,4 @@
-# Numbers taken from outside runs/ (issue #11, L-P3, section V-A). Every entry needs `value` and `source`
+# Numbers taken from outside runs/ (issue #11, L-P3, section IV-A). Every entry needs `value` and `source`
 # (checked by lab03.eval.check_numbers). Paper = Nguyen et al. (2026), Neural Comput. Appl. 38:445,
 # DOI 10.1007/s00521-026-12153-5; page numbers are PDF pages (header "Page n of 34").
 # NOTE: reports/facts_manual.yaml is also edited in PR #39 (docs/report-paper-and-video); merge by union of keys.
@@ -46,5 +46,13 @@ paper_hyperparameters:
   source: "Paper Sec. 5.1, p. 17 (classification: batch 32, lr 0.01, 20 epochs, early stopping after 5 epochs without dev-loss decrease; padding 512, PhoBERT 256; Adam + cross-entropy; NVIDIA RTX A6000, 48GB VRAM)"
 
 code_hyperparameters:
-  value: {learning_rate_exponent: -3}
-  source: "Issue #11 and qa/criteria/final.yaml R1.6 (code lr = 1e-3); full values in plan v3 section 3b / table D"
+  value: {learning_rate: 0.001, learning_rate_exponent: -3}
+  source: "ViReCAX @223137a: baseline/coms/task_1/cnn_train_eval.sh:24 (offline DistilBERT-CNN); system/config.yaml:52 and system/processor/model_2n.py:319 (online classification)"
+
+code_online_lengths:
+  value: {classification: 400, aspect_analysis: 500}
+  source: "ViReCAX @223137a: system/config.yaml:54,61"
+
+code_online_batches:
+  value: {batch_size: 128, s3_merge_every_m: 4}
+  source: "ViReCAX @223137a: system/config.yaml:45-46"
