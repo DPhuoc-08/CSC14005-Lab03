@@ -4,9 +4,9 @@ Ready to paste into Prism (IEEE template). Word counts are checked against issue
 
 ---
 
-## Issue #9 (`L-P1`) — §I-B Target Paper (171 words; limit ≤ 250)
+## Issue #9 (`L-P1`) — §I-B Target Paper (168 words; limit ≤ 250)
 
-We select *Abnormal job postings detection with explanation on Vietnamese job hunter platforms* by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do, published in *Neural Computing and Applications* (Springer, Vol. 38, Article 445, 2026; DOI: `10.1007/s00521-026-12153-5`). According to the SCImago Journal & Country Rank (SJR 2025 edition, checked 2026-11-20 at `https://www.scimagojr.com/journalsearch.php?q=09410643`), *Neural Computing and Applications* is ranked **Q1** in both Artificial Intelligence (#96 of 434) and Software (#65 of 392), with an SJR score of 1.067 and an H-index of 166.
+We select *Abnormal job postings detection with explanation on Vietnamese job hunter platforms* by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do, published in *Neural Computing and Applications* (Springer, Vol. 38, Article 445, 2026; DOI: `10.1007/s00521-026-12153-5`). SCImago Journal & Country Rank lists the journal in Artificial Intelligence and Software. Its 2025 profile places it in Q1, with an SJR of 1.067, an H-index of 166, and a Software rank of 79 out of 527 (checked 25 November 2026).
 
 We chose this paper for three reasons. First, it introduces ViReCAX, a new Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it explicitly evaluates three batch online-learning strategies (S1–S3) alongside public reference code (`quocnguyenx43/ViReCAX`), enabling controlled CPU/GPU reproduction under frozen encoder embeddings. Third, the authors' online results show pronounced version-to-version F1 oscillation and single-seed evaluation, leaving clear room for continual-learning improvements (experience replay and EMA weight averaging) and cross-dataset validation on EMSCAD.
 

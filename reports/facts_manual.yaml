@@ -4,11 +4,15 @@
 
 sjr_nca_2025_score:
   value: 1.067
-  source: "SCImago Journal & Country Rank (SJR 2025, checked 2026-11-20), Neural Computing and Applications, https://www.scimagojr.com/journalsearch.php?q=09410643"
+  source: "SCImago Journal & Country Rank (SJR 2025, checked 2026-11-25), Neural Computing and Applications, https://www.scimagojr.com/journalsearch.php?clean=0&q=24800&tip=sid"
 
 sjr_nca_2025_h_index:
   value: 166
-  source: "SCImago Journal & Country Rank (SJR 2025, checked 2026-11-20), Neural Computing and Applications, https://www.scimagojr.com/journalsearch.php?q=09410643"
+  source: "SCImago Journal & Country Rank (SJR 2025, checked 2026-11-25), Neural Computing and Applications, https://www.scimagojr.com/journalsearch.php?clean=0&q=24800&tip=sid"
+
+sjr_nca_2025_software_rank:
+  value: {rank: 79, total: 527}
+  source: "SCImago journal profile, Software (Q1, 2025), checked 2026-11-25: https://www.scimagojr.com/journalsearch.php?clean=0&q=24800&tip=sid"
 
 paper_virecax_total_samples:
   value: 12054
