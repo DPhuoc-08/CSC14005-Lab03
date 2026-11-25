@@ -39,7 +39,7 @@ import pandas as pd  # noqa: E402
 import yaml  # noqa: E402
 
 from lab03 import contracts  # noqa: E402
-from lab03.eval import final_tables, metrics  # noqa: E402
+from lab03.eval import metrics  # noqa: E402
 
 UNLOCK_LOG = "test_unlock.log"
 SCALAR_METRICS = ("accuracy", "macro_precision", "macro_recall", "macro_f1", "ece", "oscillation",
@@ -197,11 +197,8 @@ def run_metrics(run: Run, split: str, y: np.ndarray) -> tuple[dict, dict]:
     out["ece"] = metrics.ece(y, final_probs)
     out["oscillation"] = metrics.oscillation(f1_serving)
     out["mean_f1"] = float(f1_serving.mean())
-    updates = run.versions.sort_values("version").query("version > 0")["train_sec"]
-    if len(updates):  # giây mỗi lần cập nhật; không có cập nhật (offline, v0) thì bỏ khóa này
-        out["sec_per_update"] = float(updates.mean())
     out["oracle_gap"] = float(f1_cand.max() - f1_serving[-1])
-    series = {"seed": run.seed, "versions": versions, "f1_cand": f1_cand, "f1_serving": f1_serving, "final_probs": final_probs}
+    series = {"versions": versions, "f1_cand": f1_cand, "f1_serving": f1_serving, "final_probs": final_probs}
     return out, series
 
 
@@ -212,22 +209,6 @@ def aggregate(per_run: list[dict], runs: list[Run]) -> dict[str, dict]:
         result[key] = {"mean": round(float(vals.mean()), 4), "std": round(float(vals.std(ddof=0)), 4),
                        "n_seeds": len(vals), "runs": [r.id for r in runs]}
     return result
-
-
-def offline20_group(by_name: dict[str, list[Run]]) -> list[Run]:
-    """Hàng "offline 20% (v0)": v0 của các run S1 (E=1 nếu có), tức mô hình huấn luyện trên 20% đầu.
-
-    Mọi chiến lược online dùng chung bước huấn luyện v0, nên lấy từ S1 là đủ. Trả [] nếu chưa có run S1.
-    """
-    s1 = [(n, rs) for n, rs in sorted(by_name.items()) if rs[0].cfg.get("strategy") == "s1"]
-    if not s1:
-        return []
-    _, members = next(((n, rs) for n, rs in s1 if rs[0].cfg.get("batch_epochs") == 1), s1[0])
-    out = []
-    for r in members:
-        cfg = {**r.cfg, "name": final_tables.OFFLINE20, "strategy": "offline", "batch_epochs": None}
-        out.append(Run(r.id, r.dir, cfg, r.versions[r.versions["version"] == 0]))
-    return out
 
 
 def comparison_pairs(paths: Paths, dataset: str, by_name: dict[str, list[Run]]) -> list[tuple[str, str]]:
@@ -364,14 +345,9 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         if ds == unlock_dataset:
             y_test, labels_sha = read_test_labels(paths, ds)
             todo.append(("test", y_test))
-        by_name_all = dict(by_name)
-        v0 = offline20_group(by_name)
-        if v0:
-            by_name_all[final_tables.OFFLINE20] = v0
         computed = []
         for split, y in todo:  # tính hết trước; lỗi ở đây thì chưa ghi log mở khóa
-            computed.append((split,) + compute_split(paths, ds, split, y, by_name_all, pairs, n_boot))
-            final_tables.validate(reports, ds, split, by_name_all)
+            computed.append((split,) + compute_split(paths, ds, split, y, by_name, pairs, n_boot))
         if ds == unlock_dataset:
             append_unlock_log(log_path, ds, labels_sha, [r.id for rs in by_name.values() for r in rs], reason)
             unlocked[ds] = True
@@ -379,7 +355,6 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
             facts.update(f)
             write_tables(reports / "tables", ds, split, table, f)
             write_figure(reports / "figures", ds, split, plots)
-            final_tables.write_all(reports, ds, split, table, plots, by_name_all)
 
     # giữ số test đã có của dataset đã mở khóa mà lần này không tính lại
     for key, val in old.items():
