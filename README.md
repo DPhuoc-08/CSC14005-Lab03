@@ -13,12 +13,14 @@ Direction: **Option 2, model improvement.** We rewrite the stream simulation in 
 Run these commands from the repository root. Set `PYTHONPATH` in each new shell before running the module commands below (PowerShell: `$env:PYTHONPATH = "src"`).
 
 ```bash
-uv venv --python 3.12 && source .venv/bin/activate      # or: python3.12 -m venv .venv
-pip install -r requirements.txt                          # CPU: tests, dummy learner, evaluation
-pip install -r requirements-gpu.txt                      # GPU runs (Kaggle already ships torch)
+uv venv --python 3.12
+source .venv/bin/activate
+uv pip install -r requirements.txt
 export PYTHONPATH=src
-pytest -q
+python -m pytest -q
 ```
+
+To compute embeddings locally, also install the GPU dependencies with `uv pip install -r requirements-gpu.txt`.
 
 ## Data
 
