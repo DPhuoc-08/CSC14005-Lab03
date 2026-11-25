@@ -1,0 +1,8 @@
+# Mô hình giả (L-I4) trên emscad; tham số theo plan 3b-B, 3b-C. Commit TRƯỚC khi chạy.
+dataset: emscad
+learner: dummy
+strategy: offline
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5

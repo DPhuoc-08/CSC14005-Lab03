@@ -4,7 +4,7 @@ dataset: virecax          # virecax | emscad
 learner: dummy            # dummy | distilbert-cnn | visobert-lstm
 strategy: s1              # s1 | s2 | s3 | replay | ema
 init_frac: 0.2
-batch_size: 128           # lô đủ 128 tin, bỏ phần dư
+batch_size: 128           # cỡ lô luồng, cố định (config.yaml:45 của code gốc); số lô = floor(n/128)
 init_epochs: null
 batch_epochs: null
 s3_merge_every: null      # M của S3
