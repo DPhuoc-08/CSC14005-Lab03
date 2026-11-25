@@ -1,0 +1,10 @@
+# Mô hình giả (L-I4) trên virecax; tham số theo plan 3b-B, 3b-C. Commit TRƯỚC khi chạy.
+dataset: virecax
+learner: dummy
+strategy: s3
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5
+batch_epochs: 5
+s3_merge_every: 4
