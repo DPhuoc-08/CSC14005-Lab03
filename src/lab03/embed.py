@@ -17,6 +17,10 @@ Quy ước theo code gốc (plan 3b-B, commit 223137a):
 - DistilBERT: trung bình `last_hidden_state` trên cả 512 vị trí, tính cả padding (`models.py:106`, D6).
   Backbone khác (ViSoBERT): `pooler_output` (`models.py:107-108`).
 - `eval()`, fp32, `torch.no_grad()` (K3).
+- Trọng số không có trong checkpoint (ViSoBERT thiếu `pooler.dense.*`, kiểm 20/11) được transformers khởi tạo
+  ngẫu nhiên. Code gốc dùng đúng pooler ngẫu nhiên đó, đóng băng, không đặt seed (`models.py:68-71, 107-108`).
+  Ở đây khởi tạo với seed cố định `INIT_SEED` để cache tái lập được (K9); manifest ghi seed, danh sách khóa
+  thiếu và SHA-256 của phần khởi tạo. Chỉ chấp nhận thiếu khóa `pooler.*`.
 
 Chỉ đọc cột `text`; không đọc nhãn, nhất là nhãn test.
 torch và transformers import trong hàm, để CI trên CPU không cần hai thư viện này.
@@ -35,6 +39,8 @@ import numpy as np
 from lab03.contracts import ROOT, SPLITS, Splits
 
 MAX_LENGTH = 512
+INIT_SEED = 0   # seed khởi tạo trọng số thiếu trong checkpoint (K9)
+ALLOWED_MISSING_PREFIX = "pooler."
 DEFAULT_BATCH_SIZE = 64
 MANIFESTS_DIR = ROOT / "manifests"
 
@@ -67,6 +73,34 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def load_encoder(backbone: str, device: str = "cpu") -> tuple[Any, list[str], str | None]:
+    """Nạp encoder đóng băng; trọng số thiếu trong checkpoint được khởi tạo với seed `INIT_SEED` (K9).
+
+    Trả (model, khóa thiếu, SHA-256 của các tensor được khởi tạo ngẫu nhiên hoặc None). RNG chung không bị đổi.
+    """
+    import torch
+    from transformers import AutoModel
+
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(INIT_SEED)
+        model, info = AutoModel.from_pretrained(backbone, torch_dtype=torch.float32, output_loading_info=True)
+    missing = sorted(info.get("missing_keys", []))
+    bad = [k for k in missing if not k.startswith(ALLOWED_MISSING_PREFIX)]
+    if bad:
+        raise ValueError(f"{backbone}: weights missing from the checkpoint outside the pooler: {bad}")
+    init_sha = None
+    if missing:
+        state = model.state_dict()
+        h = hashlib.sha256()
+        for k in missing:
+            h.update(k.encode("utf-8"))
+            h.update(state[k].detach().cpu().contiguous().numpy().tobytes())
+        init_sha = h.hexdigest()
+    model = model.to(device)
+    model.requires_grad_(False)
+    return model, missing, init_sha
 
 
 def pooling_for(model: Any) -> str:
@@ -107,11 +141,11 @@ def embed_texts(model: Any, tokenizer: Any, texts: Sequence[str], batch_size: in
 
 def build_cache(splits: Splits, backbone: str, out_dir: Path, bb: str | None = None,
                 batch_size: int = DEFAULT_BATCH_SIZE, device: str | None = None,
-                manifest_dir: Path = MANIFESTS_DIR) -> dict[str, Any]:
+                manifest_dir: Path = MANIFESTS_DIR, max_length: int = MAX_LENGTH) -> dict[str, Any]:
     """Tính cache cho cả ba tập của một dataset, ghi .npy, .ids.json và manifest. Trả manifest."""
     import torch
     import transformers
-    from transformers import AutoModel, AutoTokenizer
+    from transformers import AutoTokenizer
 
     bb = bb or short_name(backbone)
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
@@ -120,8 +154,9 @@ def build_cache(splits: Splits, backbone: str, out_dir: Path, bb: str | None = N
     manifest_dir.mkdir(parents=True, exist_ok=True)
 
     tokenizer = AutoTokenizer.from_pretrained(backbone)
-    model = AutoModel.from_pretrained(backbone, torch_dtype=torch.float32).to(device)
-    model.requires_grad_(False)
+    model, missing, init_sha = load_encoder(backbone, device)
+    if missing:
+        print(f"{backbone}: {missing} not in the checkpoint; initialised with seed {INIT_SEED} (K9)")
 
     frames = {"train": splits.train, "dev": splits.dev, "test": splits.test}
     all_ids = [i for split in SPLITS for i in frames[split]["id"].astype(str)]
@@ -135,8 +170,9 @@ def build_cache(splits: Splits, backbone: str, out_dir: Path, bb: str | None = N
         raw = df["text"].astype(str).tolist()
         prepared = [prepare_text(t) for t in raw]
         n_tokens = count_tokens(tokenizer, prepared)
-        truncated[split] = float(np.mean([n > MAX_LENGTH for n in n_tokens])) if n_tokens else 0.0
-        vectors.append(embed_texts(model, tokenizer, prepared, batch_size=batch_size, device=device))
+        truncated[split] = float(np.mean([n > max_length for n in n_tokens])) if n_tokens else 0.0
+        vectors.append(embed_texts(model, tokenizer, prepared, batch_size=batch_size, device=device,
+                                   max_length=max_length))
         records += [{"id": i, "sha1": sha1(t), "n_tokens": n}
                     for i, t, n in zip(df["id"].astype(str), raw, n_tokens)]
         print(f"{splits.dataset}/{split}: {len(df)} texts, truncated {truncated[split]:.2%}")
@@ -153,6 +189,9 @@ def build_cache(splits: Splits, backbone: str, out_dir: Path, bb: str | None = N
         "dataset": splits.dataset,
         "backbone": backbone,
         "hf_revision": getattr(model.config, "_commit_hash", None),
+        "missing_keys": missing,
+        "random_init_seed": INIT_SEED if missing else None,
+        "random_init_sha256": init_sha,
         "transformers_version": transformers.__version__,
         "torch_version": torch.__version__,
         "n": int(matrix.shape[0]),

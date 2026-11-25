@@ -1,5 +1,5 @@
 # Lần chạy thử TransformerLearner (issue #8): S1, E = 5, DistilBERT-CNN trên cache. Seed truyền qua --seed.
-# Khóa theo configs/example.yaml; khi #7 chốt lược đồ cấu hình (batch_size thay n_batches) thì cập nhật cho khớp.
+# Khóa theo lược đồ cố định batch_size trong configs/example.yaml.
 # Commit cùng một dòng reports/registry.csv TRƯỚC khi chạy bản thật.
 dataset: virecax
 learner: distilbert-cnn
