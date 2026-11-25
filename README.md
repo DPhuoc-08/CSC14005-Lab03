@@ -10,10 +10,13 @@ Direction: **Option 2, model improvement.** We rewrite the stream simulation in 
 
 ## Setup
 
+Run these commands from the repository root. Set `PYTHONPATH` in each new shell before running the module commands below (PowerShell: `$env:PYTHONPATH = "src"`).
+
 ```bash
 uv venv --python 3.12 && source .venv/bin/activate      # or: python3.12 -m venv .venv
 pip install -r requirements.txt                          # CPU: tests, dummy learner, evaluation
 pip install -r requirements-gpu.txt                      # GPU runs (Kaggle already ships torch)
+export PYTHONPATH=src
 pytest -q
 ```
 
@@ -46,13 +49,12 @@ docs/code_walkthrough.md
 ## Data preparation and embedding cache
 
 ```bash
-# All commands run from the repository root; PYTHONPATH=src makes `lab03` importable (set it with $env:PYTHONPATH="src" on Windows).
 # ViReCAX: put the authors' original train.csv, dev.csv, test.csv in a private directory.
-PYTHONPATH=src python -m lab03.data.virecax --raw-dir /path/to/authorized-original-splits
-PYTHONPATH=src python -m lab03.data.emscad  --raw-path data/raw_emscad/fake_job_postings.csv
+python -m lab03.data.virecax --raw-dir /path/to/authorized-original-splits
+python -m lab03.data.emscad  --raw-path data/raw_emscad/fake_job_postings.csv
 # 20% initial set + 52 batches of 128, seeds 0, 1, 2 (writes streams/<ds>_seed<k>.json):
-PYTHONPATH=src python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
-PYTHONPATH=src python -m lab03.data.stream --dataset emscad  --batch-size 128 --seeds 0 1 2
+python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
+python -m lab03.data.stream --dataset emscad  --batch-size 128 --seeds 0 1 2
 # Embedding cache for the frozen encoder (GPU; Kaggle notebook: notebooks/embed_gpu.ipynb):
 python -m lab03.embed --dataset virecax --backbone distilbert-base-multilingual-cased --out cache/
 python -m lab03.embed --dataset emscad  --backbone distilbert-base-multilingual-cased --out cache/
@@ -63,7 +65,7 @@ The cache is large and is not in the repository or the submission zip. Either do
 ## Run one experiment
 
 ```bash
-python -m lab03.run configs/<file>.yaml --seed 0     # writes runs/<run_id>/
+python -m lab03.run configs/virecax/s1_e1_dummy.yaml --seed 0     # writes runs/<run_id>/
 ```
 
 One YAML per experiment in `configs/`, committed before the run (see `configs/example.yaml` for every key). Every run directory holds `config.yaml`, `versions.csv`, `meta.yaml` and `probs/`. Configurations, one file per `configs/<dataset>/<name>.yaml`:
@@ -85,8 +87,8 @@ Tables and figures are generated from `runs/` only; nothing here trains a model.
 python -m lab03.eval.report                                    # dev tables, figures, reports/facts.yaml
 python -m lab03.eval.report --unlock-test --dataset emscad     # test numbers; logged in reports/test_unlock.log
 python -m lab03.eval.report --unlock-test --dataset virecax    # run once, at the final freeze (#16)
-python -m lab03.eval.check_numbers --pdf <report.pdf> --facts reports/facts.yaml --out numbers.json
-python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <report.pdf> --video <video> --group-id NN --out check.json
+python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --out numbers.json
+python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --video demo.mp4 --group-id NN --out check.json
 ```
 
 | Report item | Command | Output |
@@ -99,7 +101,7 @@ python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <report.pdf> --vi
 | F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
 | Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
 
-The one-command rows assume the evaluation module of PR #34 and the runs of #14, #15, #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
+The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #14, #15, #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
 
 The test labels of each dataset may be unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
 

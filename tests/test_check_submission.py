@@ -65,8 +65,8 @@ def test_pdf_helper_roundtrip(tmp_path):
 
 
 def test_all_pass_with_clean_package(tmp_path, no_ffprobe):
-    z = make_zip(tmp_path / "[Group07].zip")
     pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    z = make_zip(tmp_path / "[Group07].zip", extra={"report.pdf": pdf.read_bytes()})
     (tmp_path / "v.mp4").write_bytes(b"x")
     checks = by_id(cs.run_checks(z, pdf, tmp_path / "v.mp4", "07"))
     assert {k: v["status"] for k, v in checks.items()} == {
@@ -158,14 +158,14 @@ def test_pii_reports_masked_location(tmp_path):
 
 
 def test_main_writes_json_and_exit_code(tmp_path, no_ffprobe):
-    good = make_zip(tmp_path / "[Group07].zip")
     pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    good = make_zip(tmp_path / "[Group07].zip", extra={"report.pdf": pdf.read_bytes()})
     out = tmp_path / "out" / "s.json"
     assert cs.main(["--zip", str(good), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 0
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["summary"] == {"pass": 5, "fail": 0, "unverified": 1}
 
-    bad = make_zip(tmp_path / "[Group09].zip", extra={"code/data/t.parquet": b"x", "code/README.md": "0912345678"})
+    bad = make_zip(tmp_path / "[Group09].zip", extra={"report.pdf": pdf.read_bytes(), "code/data/t.parquet": b"x", "code/README.md": "0912345678"})
     assert cs.main(["--zip", str(bad), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 1
     statuses = {c["id"]: c["status"] for c in json.loads(out.read_text(encoding="utf-8"))["checks"]}
     assert statuses["zip_name"] == statuses["forbidden_files"] == statuses["pii"] == "FAIL"
@@ -180,3 +180,13 @@ def test_main_survives_corrupt_inputs(tmp_path, no_ffprobe):
     assert cs.main(["--zip", str(z), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 1
     statuses = {c["id"]: c["status"] for c in json.loads(out.read_text(encoding="utf-8"))["checks"]}
     assert statuses["zip_layout"] == statuses["pdf_headings"] == "FAIL"
+
+
+
+def test_valid_external_pdf_does_not_mask_different_packaged_pdf(tmp_path):
+    supplied = make_pdf(tmp_path / "supplied.pdf", GOOD_LINES)
+    packed = make_pdf(tmp_path / "packed.pdf", ["Abstract"])
+    z = make_zip(tmp_path / "[Group07].zip", extra={"report.pdf": packed.read_bytes()})
+    checks = by_id(cs.run_checks(z, supplied, None, "07"))
+    assert checks["zip_layout"]["status"] == "FAIL"
+    assert "differs from --pdf" in checks["zip_layout"]["detail"]

@@ -10,6 +10,7 @@ Chi tiết từng kiểm tra: docs/code_walkthrough.md, mục check_submission.p
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -180,7 +181,16 @@ def run_checks(zip_path: Path, pdf: Path, video: Path | None, group_id: str) -> 
         with zf:
             names = zf.namelist()
             texts = read_zip_texts(zf)
-        checks.append(check_zip_layout(names, texts))
+            layout = check_zip_layout(names, texts)
+            if layout["status"] == "PASS":
+                member = next(n for n in names if n.lower().endswith(".pdf"))
+                try:
+                    with zf.open(member) as packed, pdf.open("rb") as supplied:
+                        if hashlib.file_digest(packed, "sha256").digest() != hashlib.file_digest(supplied, "sha256").digest():
+                            layout = result("zip_layout", "FAIL", f"{member} differs from --pdf {pdf.name}")
+                except (OSError, RuntimeError, zipfile.BadZipFile) as e:
+                    layout = result("zip_layout", "FAIL", f"cannot compare packaged PDF with --pdf: {e}")
+        checks.append(layout)
         checks.append(check_forbidden(names))
     checks.append(check_video(video))
     try:

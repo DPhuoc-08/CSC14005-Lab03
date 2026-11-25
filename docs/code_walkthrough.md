@@ -51,7 +51,7 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 **Checks.**
 1. `zip_name`: the file name matches `^\[Group\d{2}\]\.zip$` and the two digits equal `--group-id`.
-2. `zip_layout`: the zip contains `code/README.md`, something under `code/src/`, exactly one PDF, and exactly one link file. We read "link file" as a text file (`.txt`, `.md`, `.url`, `.html`) at the zip root, outside `code/`, that contains an `http(s)` URL (the video link). This is our interpretation of the brief.
+2. `zip_layout`: the zip contains `code/README.md`, something under `code/src/`, exactly one PDF whose SHA-256 matches `--pdf`, and exactly one link file. We read "link file" as a text file (`.txt`, `.md`, `.url`, `.html`) at the zip root, outside `code/`, that contains an `http(s)` URL (the video link). This is our interpretation of the brief.
 3. `forbidden_files`: no `*.parquet`, no path component named `cache`, no `*.csv` except `reports/registry.csv`.
 4. `video_duration`: `ffprobe -show_entries format=duration` on `--video`, at most 1800 s. Without `ffprobe` (or without `--video`) the result is `UNVERIFIED`; a missing file is `FAIL`.
 5. `pdf_headings`: `pypdf` extracts the text of `--pdf`; each of the 8 headings (Abstract, Introduction, Related Work, Proposed, Experimental Setup, Results and Discussion, Conclusion, References) must start a line, case-insensitively, optionally preceded by a numeral such as `II.`, `3` or `B.`. A word inside a sentence does not count. `Proposed` also matches `Proposed Method`.
