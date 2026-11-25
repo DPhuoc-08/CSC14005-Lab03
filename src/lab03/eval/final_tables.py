@@ -15,7 +15,7 @@ Không có file này mà một (replay|ema, batch_epochs) có nhiều cấu hìn
 split test (lúc mở khóa) báo lỗi.
 
 reports/paper_table16.yaml (tùy chọn), cho virecax:
-    - {row: "S1, E=1", config: s1_e1, paper: {macro_f1: 0.8, accuracy: 0.81, macro_precision: 0.8, macro_recall: 0.8}}
+    - {row: "S1, E=1", config: s1_e1, version: 53, paper: {macro_f1: 0.8, accuracy: 0.81, macro_precision: 0.8, macro_recall: 0.8}}
 """
 from __future__ import annotations
 
@@ -148,6 +148,9 @@ def load_repro_spec(reports: Path, dataset: str, split: str, by_name: dict) -> l
         name = item["config"]
         if name not in real_runs:
             raise SystemExit(f"paper_table16.yaml: config {name!r} has no experimental runs")
+        version = item.get("version")
+        if version is not None and (type(version) is not int or version < 1):
+            raise SystemExit(f"paper_table16.yaml: version in row {i} must be a positive integer")
         for key, value in item["paper"].items():
             if key not in REPRO_METRICS:
                 raise SystemExit(f"paper_table16.yaml: unknown metric {key!r} in row {i}")
@@ -162,16 +165,21 @@ def write_repro(out: Path, dataset: str, split: str, table: dict, spec: list | N
     records, md = [], []
     for item in spec:
         agg = table[item["config"]]
-        rec, cells = {"row": item["row"], "config": item["config"]}, []
+        version = item.get("version")
+        rec = {"row": item["row"], "config": item["config"], "paper_version": version}
+        cells = []
         for k in REPRO_METRICS:
             ours, paper = agg[k]["mean"], item["paper"].get(k)
             rec[f"{k}_ours"], rec[f"{k}_paper"] = ours, paper
             rec[f"{k}_diff"] = None if paper is None else round(ours - paper, 4)
             cells.append(f"{_fmt(agg[k])} / {'–' if paper is None else f'{paper:.4f}'}")
         records.append(rec)
-        md.append([item["row"]] + cells)
-    _write(out, f"repro_{dataset}_{split}", pd.DataFrame(records),
-           ["Row"] + [f"{HEADER[k]} (ours / paper)" for k in REPRO_METRICS], md)
+        md.append([item["row"], "–" if version is None else str(version)] + cells)
+    table = pd.DataFrame(records)
+    if records:
+        table["paper_version"] = table["paper_version"].astype("Int64")
+    _write(out, f"repro_{dataset}_{split}", table,
+           ["Row", "Paper version"] + [f"{HEADER[k]} (ours / paper)" for k in REPRO_METRICS], md)
 
 
 def write_f1_figure(out: Path, dataset: str, split: str, plots: dict, names: list[str], labels: dict) -> None:

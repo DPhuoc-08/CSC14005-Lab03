@@ -81,7 +81,7 @@ def test_ablation_and_ambiguous_choice(lab):
 def test_repro_table(lab):
     paths, labels = lab
     paths.reports.mkdir(exist_ok=True)
-    spec = [{"row": "S1, E=1", "config": "s1_e1",
+    spec = [{"row": "S1, E=1", "config": "s1_e1", "version": 53,
              "paper": {"macro_f1": 0.5, "accuracy": 0.6, "macro_precision": None, "macro_recall": 0.4}}]
     (paths.reports / "paper_table16.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
     report.generate(paths, n_boot=50)
@@ -90,6 +90,7 @@ def test_repro_table(lab):
     df = pd.read_csv(paths.reports / "tables" / "repro_virecax_test.csv")
     facts = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
     ours = facts["virecax.s1_e1.test.macro_f1"]["mean"]
+    assert df.loc[0, "paper_version"] == 53
     assert df.loc[0, "macro_f1_diff"] == pytest.approx(ours - 0.5, abs=1e-4)
     assert pd.isna(df.loc[0, "macro_precision_diff"])
     assert not (paths.reports / "tables" / "repro_emscad_test.csv").exists()
