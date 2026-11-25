@@ -6,7 +6,7 @@ import yaml
 
 from lab03 import contracts
 from lab03.eval import final_tables, report
-from test_eval import N_DEV, N_TEST, N_VERSIONS, _probs, lab  # noqa: F401  (fixture)
+from test_eval import N_DEV, N_TEST, N_VERSIONS, _guard_test_labels, _probs, lab  # noqa: F401  (fixture)
 
 
 def _add_runs(paths, labels, ds, strategy, extra, seeds=(0, 1, 2)):
@@ -93,3 +93,51 @@ def test_repro_table(lab):
     assert df.loc[0, "macro_f1_diff"] == pytest.approx(ours - 0.5, abs=1e-4)
     assert pd.isna(df.loc[0, "macro_precision_diff"])
     assert not (paths.reports / "tables" / "repro_emscad_test.csv").exists()
+
+
+
+def test_final_outputs_exclude_dummy_runs(lab, monkeypatch):
+    paths, labels = lab
+    for strategy, extra in (
+        ("s1", {"name": "a_smoke"}),
+        ("offline", {}),
+        ("replay", {"replay_size": 256, "variant": "c256"}),
+        ("ema", {"ema_decay": 0.9, "variant": "a09"}),
+    ):
+        _add_runs(paths, labels, "virecax", strategy, {"learner": "dummy", **extra})
+    _add_runs(paths, labels, "virecax", "replay", {"replay_size": 512, "variant": "c512"})
+    _add_runs(paths, labels, "virecax", "ema", {"ema_decay": 0.7, "variant": "a07"})
+
+    figure_names = {}
+
+    def capture_names(out, dataset, split, plots, names, labels):
+        figure_names[dataset, split] = names
+
+    monkeypatch.setattr(final_tables, "write_f1_figure", capture_names)
+    facts = report.generate(paths, unlock_dataset="virecax", n_boot=5)
+    tables = paths.reports / "tables"
+    expected = ["s1_e1", "s2_e1", "replay_e1_c512", "ema_e1_a07"]
+    for split in ("dev", "test"):
+        main = pd.read_csv(tables / f"main_virecax_{split}.csv")
+        assert main["config"].tolist() == ["offline20", *expected]
+        assert pd.isna(main.loc[0, "oscillation_mean"])
+        assert figure_names["virecax", split] == expected
+    ablation = pd.read_csv(tables / "ablation_virecax_dev.csv")
+    assert set(ablation["config"]) == {"replay_e1_c512", "ema_e1_a07"}
+    assert facts["virecax.offline20.dev.macro_f1"]["runs"] == facts["virecax.s1_e1.dev.macro_f1"]["runs"]
+
+
+@pytest.mark.parametrize(("config", "score", "error"), [
+    ("s3_e5", 0.5, "no experimental runs"),
+    ("s1_e1", 44.67, "between 0 and 1"),
+])
+def test_invalid_repro_spec_leaves_test_locked(lab, monkeypatch, config, score, error):
+    paths, _ = lab
+    paths.reports.mkdir(exist_ok=True)
+    spec = [{"row": "S1, E=1", "config": config, "paper": {"macro_f1": score}}]
+    (paths.reports / "paper_table16.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    _guard_test_labels(monkeypatch)
+
+    with pytest.raises(SystemExit, match=error):
+        report.generate(paths, unlock_dataset="virecax", n_boot=5)
+    assert not (paths.reports / report.UNLOCK_LOG).exists()

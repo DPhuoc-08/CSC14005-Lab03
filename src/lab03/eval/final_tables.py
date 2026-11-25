@@ -33,6 +33,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 OFFLINE20 = "offline20"  # v0 của lần chạy tham chiếu: huấn luyện trên 20% đầu, chưa nhận lô nào
 MAIN_METRICS = ("macro_f1", "accuracy", "macro_precision", "macro_recall", "oscillation", "mean_f1",
                 "sec_per_update")
+REPRO_METRICS = ("macro_f1", "accuracy", "macro_precision", "macro_recall")
 BINARY_METRICS = ("f1_fake", "pr_auc")
 HEADER = {"macro_f1": "Macro F1", "accuracy": "Acc", "macro_precision": "P", "macro_recall": "R",
           "oscillation": "Oscillation", "mean_f1": "Mean F1 over time", "sec_per_update": "s/update",
@@ -47,12 +48,13 @@ def _epochs_of(runs):
     return runs[0].cfg.get("batch_epochs")
 
 
-def _norm(name: str) -> str:
-    return name.removesuffix("_dummy")
+def experiment_groups(by_name: dict) -> dict:
+    return {name: runs for name, runs in by_name.items() if runs[0].cfg.get("learner") != "dummy"}
 
 
 def layout(by_name: dict, choice: dict | None, strict: bool = False) -> list[tuple[str, str]]:
     """Danh sách (nhãn hàng, tên cấu hình) theo thứ tự của bảng chính; hàng thiếu thì bỏ qua."""
+    by_name = experiment_groups(by_name)
     rows: list[tuple[str, str]] = []
     if OFFLINE20 in by_name:
         rows.append(("Offline 20% (v0)", OFFLINE20))
@@ -94,6 +96,8 @@ def write_main_table(out: Path, dataset: str, split: str, table: dict, by_name: 
     records, md = [], []
     for label, name in rows:
         agg = table[name]
+        if _strategy_of(by_name[name]) == "offline":
+            agg = {k: v for k, v in agg.items() if k != "oscillation"}
         rec = {"row": label, "config": name, "n_seeds": agg["macro_f1"]["n_seeds"]}
         for c in cols:
             rec[f"{c}_mean"] = agg[c]["mean"] if c in agg else None
@@ -107,7 +111,7 @@ def write_main_table(out: Path, dataset: str, split: str, table: dict, by_name: 
 def write_ablation(out: Path, dataset: str, table: dict, by_name: dict) -> None:
     records, md = [], []
     for strat, param, label in (("replay", "replay_size", "buffer size C"), ("ema", "ema_decay", "alpha")):
-        for name, runs in sorted(by_name.items()):
+        for name, runs in sorted(experiment_groups(by_name).items()):
             if _strategy_of(runs) != strat:
                 continue
             agg = table[name]
@@ -129,19 +133,37 @@ def write_diag(out: Path, dataset: str, split: str, table: dict, names: list[str
     _write(out, f"diag_{dataset}_{split}", pd.DataFrame(records), ["Config", "Oracle gap", "ECE"], md)
 
 
-def write_repro(out: Path, reports: Path, dataset: str, split: str, table: dict) -> None:
+def load_repro_spec(reports: Path, dataset: str, split: str, by_name: dict) -> list | None:
     spec_file = reports / "paper_table16.yaml"
     if dataset != "virecax" or split != "test" or not spec_file.exists():
+        return None
+    spec = yaml.safe_load(spec_file.read_text(encoding="utf-8"))
+    if not isinstance(spec, list):
+        raise SystemExit("paper_table16.yaml: expected a list of rows")
+    real_runs = experiment_groups(by_name)
+    for i, item in enumerate(spec, start=1):
+        if (not isinstance(item, dict) or not isinstance(item.get("row"), str)
+                or not isinstance(item.get("config"), str) or not isinstance(item.get("paper"), dict)):
+            raise SystemExit(f"paper_table16.yaml: invalid row {i}; expected row, config and paper")
+        name = item["config"]
+        if name not in real_runs:
+            raise SystemExit(f"paper_table16.yaml: config {name!r} has no experimental runs")
+        for key, value in item["paper"].items():
+            if key not in REPRO_METRICS:
+                raise SystemExit(f"paper_table16.yaml: unknown metric {key!r} in row {i}")
+            if value is not None and (type(value) not in (int, float) or not 0 <= value <= 1):
+                raise SystemExit(f"paper_table16.yaml: {key} in row {i} must be between 0 and 1")
+    return spec
+
+
+def write_repro(out: Path, dataset: str, split: str, table: dict, spec: list | None) -> None:
+    if spec is None:
         return
-    spec = yaml.safe_load(spec_file.read_text(encoding="utf-8")) or []
-    keys = ("macro_f1", "accuracy", "macro_precision", "macro_recall")
     records, md = [], []
     for item in spec:
-        agg = table.get(item["config"])
-        if agg is None:
-            raise SystemExit(f"paper_table16.yaml: config {item['config']!r} has no runs")
+        agg = table[item["config"]]
         rec, cells = {"row": item["row"], "config": item["config"]}, []
-        for k in keys:
+        for k in REPRO_METRICS:
             ours, paper = agg[k]["mean"], item["paper"].get(k)
             rec[f"{k}_ours"], rec[f"{k}_paper"] = ours, paper
             rec[f"{k}_diff"] = None if paper is None else round(ours - paper, 4)
@@ -149,7 +171,7 @@ def write_repro(out: Path, reports: Path, dataset: str, split: str, table: dict)
         records.append(rec)
         md.append([item["row"]] + cells)
     _write(out, f"repro_{dataset}_{split}", pd.DataFrame(records),
-           ["Row"] + [f"{HEADER[k]} (ours / paper)" for k in keys], md)
+           ["Row"] + [f"{HEADER[k]} (ours / paper)" for k in REPRO_METRICS], md)
 
 
 def write_f1_figure(out: Path, dataset: str, split: str, plots: dict, names: list[str], labels: dict) -> None:
@@ -168,7 +190,8 @@ def write_f1_figure(out: Path, dataset: str, split: str, plots: dict, names: lis
         ax.set_xlabel("version")
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("macro F1")
-    axes[1].legend(fontsize=6, ncol=2)
+    if axes[1].lines:
+        axes[1].legend(fontsize=6, ncol=2)
     fig.tight_layout()
     fig.savefig(out / f"main_{dataset}_{split}_f1_seed0.png", dpi=150)
     plt.close(fig)
@@ -181,18 +204,19 @@ def load_choice(reports: Path, dataset: str) -> dict | None:
     return (yaml.safe_load(choice_file.read_text(encoding="utf-8")) or {}).get(dataset)
 
 
-def validate(reports: Path, dataset: str, split: str, by_name: dict) -> None:
+def validate(reports: Path, dataset: str, split: str, by_name: dict) -> list | None:
     """Báo lỗi sớm (trước khi ghi log mở khóa) nếu bảng chính của split này không dựng được."""
     layout(by_name, load_choice(reports, dataset), strict=split == "test")
+    return load_repro_spec(reports, dataset, split, by_name)
 
 
-def write_all(reports: Path, dataset: str, split: str, table: dict, plots: dict, by_name: dict) -> None:
+def write_all(reports: Path, dataset: str, split: str, table: dict, plots: dict, by_name: dict, repro_spec: list | None) -> None:
     choice = load_choice(reports, dataset)
     tables, figures = reports / "tables", reports / "figures"
     names = write_main_table(tables, dataset, split, table, by_name, choice)
     write_diag(tables, dataset, split, table, names)
     if split == "dev":
         write_ablation(tables, dataset, table, by_name)
-    write_repro(tables, reports, dataset, split, table)
+    write_repro(tables, dataset, split, table, repro_spec)
     labels = {n: lab for lab, n in layout(by_name, choice)}
     write_f1_figure(figures, dataset, split, plots, [n for n in names if _strategy_of(by_name[n]) != "offline"], labels)
