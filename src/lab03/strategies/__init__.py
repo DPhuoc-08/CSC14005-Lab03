@@ -33,7 +33,7 @@ def run_strategy(name: str, learner: Learner, stream: Stream, splits: Splits,
       (test chỉ có văn bản, không có nhãn).
     - Không đọc nhãn test.
     """
-    from lab03.strategies import ema, replay, s1_s3  # noqa: F401  (đăng ký khi import)
+    from lab03.strategies import ema, offline, replay, s1_s3  # noqa: F401  (đăng ký khi import)
 
     if name not in REGISTRY:
         raise KeyError(f"Unknown strategy {name!r}; available: {sorted(REGISTRY)}")

@@ -1,0 +1,79 @@
+{
+  "dataset": "virecax",
+  "files": {
+    "data/virecax/dev.parquet": {
+      "rows": 1205,
+      "sha256": "41ac3eb9e52a2d0562cca86d3da7a36c05c37e959b80ef0abe569215b5ec6dd0"
+    },
+    "data/virecax/labels.json": {
+      "rows": 3,
+      "sha256": "b7a5a01e19e8032fa0e5220370d4b898cd875baf7beff0393ef322647416c744"
+    },
+    "data/virecax/test.parquet": {
+      "rows": 2412,
+      "sha256": "c39c10ec6657e3d42e0ec6b0e529c02c7da4041568c1dd7d4eabf8a5fc8d08cd"
+    },
+    "data/virecax/test_labels.parquet": {
+      "rows": 2412,
+      "sha256": "6dc95487b3f966b8ceaf1000aa9da2589d8c3295df55dd5c92793b3aad85d58b"
+    },
+    "data/virecax/train.parquet": {
+      "rows": 8437,
+      "sha256": "9f0740b3e4bcd6a832ef23d2c9eceb9a9d75ffa11773b4f878c758098d2167c7"
+    },
+    "raw/dev.csv": {
+      "rows": 1205,
+      "sha256": "85cb951d13c10c910fc79e1377000810fa69fc03897b11f942e8e8ce2eae9e54"
+    },
+    "raw/test.csv": {
+      "rows": 2412,
+      "sha256": "ba7064e256ceea3edc4cba823de9bc1dcde381b5591660401eeb709b2dcf5cdb"
+    },
+    "raw/train.csv": {
+      "rows": 8437,
+      "sha256": "c71a814f86c332fa12e6d8be406be00020350b833356177cedac274934004996"
+    },
+    "streams/virecax_seed0.json": {
+      "rows": 8343,
+      "sha256": "67d42881b41e0413f73722a5ee14a0f13355da80b07f706781e5a6db79117142"
+    },
+    "streams/virecax_seed1.json": {
+      "rows": 8343,
+      "sha256": "86eb71dcff5bc85d018e035d1b3cdd85b921a931e735de959470cf85644da24a"
+    },
+    "streams/virecax_seed2.json": {
+      "rows": 8343,
+      "sha256": "532b99ef644e3c2b959b0847f136efaddc2e04ffd731141e7ca0f64279e271cb"
+    }
+  },
+  "lab_commit": "bd26fdcf4414ac93ec941d4e3a1fd477a8f5354c",
+  "label_counts": {
+    "dev": {
+      "0": 509,
+      "1": 394,
+      "2": 302
+    },
+    "test": {
+      "0": 1025,
+      "1": 789,
+      "2": 598
+    },
+    "train": {
+      "0": 3654,
+      "1": 2767,
+      "2": 2016
+    }
+  },
+  "stream": {
+    "batch_size": 128,
+    "dropped": 94,
+    "init": 1687,
+    "n_batches": 52,
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "upstream_commit": "223137a"
+}

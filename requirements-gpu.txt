@@ -2,3 +2,6 @@
 -r requirements.txt
 torch>=2.2
 transformers>=4.40,<5
+# Tokenizer của uitnlp/visobert (XLM-R, SentencePiece) cần hai thư viện này (kiểm 22/11)
+sentencepiece>=0.2
+protobuf>=4
