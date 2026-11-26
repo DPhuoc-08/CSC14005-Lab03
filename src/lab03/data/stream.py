@@ -76,17 +76,14 @@ def main(argv: list[str] | None = None) -> None:
         train = pd.read_parquet(contracts.data_path(args.dataset, "train"), columns=["id", "label"])
         streams = [make_stream(args.dataset, train["id"], train["label"], seed=seed,
                                batch_size=args.batch_size) for seed in args.seeds]
-        provenance = (manifest.for_stream(train, streams, args.batch_size)
-                      if args.dataset == "virecax" else None)
+        provenance = manifest.for_stream(train, streams, args.batch_size, dataset=args.dataset)
         # Finish validation of every requested seed before saving anything.
         for stream in streams:
             stream.save()
-            if provenance is not None:
-                provenance["files"][f"streams/virecax_seed{stream.seed}.json"] = manifest.file_metadata(
-                    contracts.stream_path(stream.dataset, stream.seed),
-                    len(stream.init) + sum(map(len, stream.batches)))
-        if provenance is not None:
-            manifest.write(provenance)
+            provenance["files"][f"streams/{stream.dataset}_seed{stream.seed}.json"] = manifest.file_metadata(
+                contracts.stream_path(stream.dataset, stream.seed),
+                len(stream.init) + sum(map(len, stream.batches)))
+        manifest.write(provenance)
     except (OSError, ValueError, KeyError) as exc:
         parser.error(str(exc))
     print(f"Saved {len(streams)} streams for {args.dataset}.")
