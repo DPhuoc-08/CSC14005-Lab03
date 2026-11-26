@@ -8,7 +8,65 @@ Each module is explained by the person who wrote it: execution flow, inputs/outp
 
 ## ViReCAX data and stream split: `data/virecax.py`, `data/stream.py` (Đạt)
 
+`virecax.build(raw_dir)` (CLI: `python -m lab03.data.virecax --raw-dir`) reads
+`train.csv`, `dev.csv`, and `test.csv` from an authorized local delivery as
+strings, preserving row order and leading zeroes in phone numbers and IDs.
+Explicit English/Vietnamese column aliases select the 21 fields in the author's
+`baseline/utils.py` order; optional birth-year/age fields are empty when absent,
+and annotation fields or IDs never enter model text. `preprocess_value` applies
+Unicode NFC, decodes entities, strips HTML, removes emoji sequences, lowercases
+values, and collapses whitespace while preserving punctuation and Vietnamese
+accents before adding fixed captions and `[CLS]`/`[SEP]` tokens. Output labels
+use `CLEAN`/`WARNING`/`SEEDING` (`0`/`1`/`2`), requiring an explicit source
+`labels.json` for numeric inputs. After validating schemas, labels, and
+cross-split ID uniqueness, `build` exports train/dev (`id,text,label`),
+unlabeled test (`id,text`), separated `test_labels.parquet`, and `labels.json`.
+No model training or inference runs here; `Splits.load("virecax")` never opens
+test labels.
+
+`make_stream` (CLI: `python -m lab03.data.stream --dataset --batch-size --seeds`)
+validates IDs, labels, seed, `init_frac`, and `batch_size` (default `128`).
+Using scikit-learn stratified splitting (`random_state=seed`), it puts
+`floor(init_frac * N)` rows into `init`, shuffles the rest with a local NumPy
+`default_rng(seed)`, keeps `floor(n_stream / batch_size)` complete batches, and
+drops the remainder (`8,437` train rows yield `1,687` init, `52 × 128` batches,
+`94` dropped). `Stream.validate()` checks disjointness before saving
+`streams/<dataset>_seed{0,1,2}.json`.
+
+`data/manifest.py` records SHA-256 hashes, row counts, split label counts,
+upstream commit `223137a` (for ViReCAX), `lab_commit` (current Git HEAD, falling
+back to `"unknown"` outside a Git repository), and stream dimensions/seeds into
+`manifests/<dataset>.json` without reopening test labels.
+
 ## EMSCAD: `data/emscad.py` (Đạt)
+
+`emscad.build(raw_path, train_size=8437)` (invoked via `emscad.main` CLI with
+`--raw-path` and `--train-size`) prepares the English EMSCAD benchmark using the
+same `contracts.py` parquet layout as ViReCAX. `_read_raw` reads
+`fake_job_postings.csv` as UTF-8 strings (handling multiline quoted descriptions
+and preserving empty cells) and checks required headers (`job_id`, `fraudulent`,
+and 16 feature columns). `_format_and_deduplicate` maps `job_id` to
+`emscad:<job_id>`, parses binary labels (`REAL=0`, `FAKE=1`), and formats the 16
+fields in fixed order using lowercase space-separated captions (`[CLS] title: …
+[SEP] … has questions: … [SEP]`). Each cell is normalized with
+`virecax.preprocess_value`, preserving pre-masked `#URL_…#`, `#EMAIL_…#`, and
+`#PHONE_…#` tokens (they are not removed, and are lowercased to `#url_…#`,
+`#email_…#`, and `#phone_…#` along with all other text during
+`preprocess_value`) and leaving empty binary cells (`telecommuting`,
+`has_company_logo`, `has_questions`) as empty strings. Exact-text duplicates
+with identical labels keep the first occurrence, whereas any duplicate group
+with conflicting labels is dropped completely.
+
+Using `SPLIT_SEED=0`, `build` performs a stratified 70/10/20 split into
+train/dev/test and then stratified-subsamples `train` to `8,437` rows so the
+downstream stream size matches ViReCAX (`1,687` init, `52 × 128` batches, `94`
+dropped via `data/stream.py`). No model training or inference occurs in this
+module; downstream learners (issue #8) will adapt from 3 to 2 output classes via
+`Splits.load("emscad").n_classes == 2`. Intermediate deduplicated and split
+DataFrames are validated via `Splits.validate()`, test labels are separated into
+`test_labels.parquet`, and `manifest.for_emscad_build` writes
+`manifests/emscad.json` with `source_url`, `license`, `dedup_dropped`, label
+counts, `lab_commit` (`"unknown"` outside Git), and file SHA-256 hashes.
 
 ## Dummy learner: `learners/dummy.py` (Phước, for L-I4)
 
@@ -75,3 +133,17 @@ Improvement 2 serves an exponential moving average of the weights instead of the
 **Checks.** α = 0 gives the same probabilities as S1; α = 1 keeps v0 at every version; the learning weights end identical to S1 with the same seed. Configs are named `ema_e<E>_a<α without the dot>` (for example `ema_e5_a07`), because a dot would break the `facts.yaml` keys.
 
 ## Evaluation and reporting: `eval/` (Hiệp)
+
+**Flow.** `eval/report.py` reads every `runs/<run_id>/` (`config.yaml`, `versions.csv`, `probs/{dev,test}_v<k>.npy`) and never trains anything. It first refuses the whole report if a run's `manifest_sha256` differs from the SHA-256 of the current `manifests/<ds>.json`. Runs are grouped by dataset and configuration name (`name` in the config, otherwise `<strategy>[_e<batch_epochs>][_<variant>]`, plus `_dummy` when `learner: dummy` so a dummy run never shares a name with a real run of the same strategy; names may contain dots, e.g. `ema_e5_a0.7`, and fact keys are split from both ends) and then by seed. For each group and split it computes the metrics of the *serving model*, aggregates over seeds (mean and std with `ddof=0`), runs the paired bootstrap for each pair of configurations, and writes `reports/tables/*.csv|md`, `reports/figures/*.png` and `reports/facts.yaml`.
+
+**Serving model** (`metrics.serving_versions`). At version k, S1 and EMA serve candidate k. S2, S3 and replay serve the latest version with `accepted=1` that is `<= k`; v0 is always accepted. The figure shows both the candidate F1 and the serving F1 per version. Because the serving F1 is the candidate F1 looked up at the serving index, no probabilities are loaded twice.
+
+**Metrics** (`eval/metrics.py`). `scores` gives accuracy, macro precision/recall/F1 (`sklearn` `average="macro"`, as in the paper) and per-class F1. `binary_extra` (2-class EMSCAD only) adds F1 of class 1 (FAKE) and PR-AUC. `ece` uses 15 equal-width bins on the confidence of the predicted class, weighted by bin size (Guo et al. 2017). `oscillation` is `np.std(np.diff(f1_serving), ddof=0)` over v0..v52. Mean F1 over time is the mean serving F1. The oracle gap is the best candidate test F1 over all versions minus the final serving model's test F1.
+
+**Paired bootstrap** (`paired_bootstrap`). B = 10,000, resampling evaluation indices with replacement. The same indices are used for both systems and for all three seeds; the statistic is the mean over seeds of `F1_A - F1_B`; the interval is the 2.5–97.5 percentile with `default_rng(0)`. `mean` in `facts.yaml` is the observed difference on the full set. A CI that contains 0 must be reported as "no evidence of a difference".
+
+**Test lock.** Without `--unlock-test` the code never opens `test_labels.parquet` (a test monkeypatches file access to fail if it is). `read_test_labels` is the only place that opens it. `--unlock-test --dataset <ds>` appends `ts, dataset, commit, labels_sha256, runs, reason` to `reports/test_unlock.log`. A second unlock of the same dataset without `--reason` exits with an error. A plain run afterwards keeps the existing test entries of unlocked datasets in `facts.yaml`.
+
+**`facts.yaml` schema.** `_meta: {generated_at, commit, unlocked}`; `<ds>.<config>.<split>.<metric>: {mean, std, n_seeds, runs}`; `<ds>.<A>_vs_<B>.<split>.diff_macro_f1: {mean, ci_low, ci_high, B, runs_a, runs_b}`. It is generated, never edited by hand. Numbers from outside `runs/` go to `reports/facts_manual.yaml`, each with a `source`.
+
+**`eval/check_numbers.py`.** Extracts text with `pypdf`, finds every decimal number, and compares it with the values in `facts.yaml` and `facts_manual.yaml`: a number matches, sign included, if it equals `round(value*100, 2)`, `round(value, 4)` or `round(value, 2)` (so `0.0123` does not match `-0.0123`). Everything else goes to `unsourced` in the JSON output (exit code 1). Section/figure/table numbers, DOIs and version strings are ignored.
