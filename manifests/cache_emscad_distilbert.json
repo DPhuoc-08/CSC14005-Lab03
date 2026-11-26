@@ -1,0 +1,20 @@
+{
+  "dataset": "emscad",
+  "backbone": "distilbert-base-multilingual-cased",
+  "hf_revision": "45c032ab32cc946ad88a166f7cb282f58c753c2e",
+  "missing_keys": [],
+  "random_init_seed": null,
+  "random_init_sha256": null,
+  "transformers_version": "4.57.6",
+  "torch_version": "2.11.0+cu130",
+  "n": 13702,
+  "dim": 768,
+  "npy_sha256": "c9c48c3f8e9ca15946ed47daf4d519b4f0516c2050e461b8f177b10e8c3b4c3b",
+  "dataset_manifest_sha256": "e7c14c2253907781cfefc0e845f5bfa28affb2533c991c40adee243ad4e82260",
+  "minutes": 4.1,
+  "truncated_frac": {
+    "train": 0.704516,
+    "dev": 0.705413,
+    "test": 0.692593
+  }
+}
