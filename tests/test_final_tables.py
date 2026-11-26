@@ -142,3 +142,30 @@ def test_invalid_repro_spec_leaves_test_locked(lab, monkeypatch, config, score, 
     with pytest.raises(SystemExit, match=error):
         report.generate(paths, unlock_dataset="virecax", n_boot=5)
     assert not (paths.reports / report.UNLOCK_LOG).exists()
+
+
+def test_later_dataset_failure_keeps_test_outputs_private(lab):
+    paths, _ = lab
+    missing = next(paths.runs.glob('virecax-*/probs/dev_v2.npy'))
+    missing.unlink()
+
+    with pytest.raises(FileNotFoundError, match='dev_v2.npy'):
+        report.generate(paths, unlock_dataset='emscad', n_boot=5)
+
+    assert not list(paths.reports.rglob('*emscad_test*'))
+    assert not (paths.reports / report.UNLOCK_LOG).exists()
+    assert not (paths.reports / 'facts.yaml').exists()
+
+
+def test_unlock_log_failure_keeps_test_outputs_private(lab, monkeypatch):
+    paths, _ = lab
+
+    def fail_log(*args):
+        raise OSError('cannot write unlock log')
+
+    monkeypatch.setattr(report, 'append_unlock_log', fail_log)
+    with pytest.raises(OSError, match='cannot write unlock log'):
+        report.generate(paths, unlock_dataset='emscad', n_boot=5)
+
+    assert not list(paths.reports.rglob('*emscad_test*'))
+    assert not (paths.reports / 'facts.yaml').exists()
