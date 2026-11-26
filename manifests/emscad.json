@@ -1,0 +1,80 @@
+{
+  "dataset": "emscad",
+  "dedup_details": {
+    "conflicting_dropped": 0,
+    "conflicting_groups": 0,
+    "exact_dup_groups": 281,
+    "kept_rows": 17550,
+    "raw_rows": 17880,
+    "same_label_dropped": 330,
+    "train_full_rows": 12285
+  },
+  "dedup_dropped": 330,
+  "files": {
+    "data/emscad/dev.parquet": {
+      "rows": 1755,
+      "sha256": "6aa1fa468e6c18a73e05d4f19adfd6b7183fbc1e4099e03fe281ca471bd7d1ed"
+    },
+    "data/emscad/labels.json": {
+      "rows": 2,
+      "sha256": "6f91330639c69b1baef21d6091be74c86829ddcef1868a2fc13ec200bd17f3be"
+    },
+    "data/emscad/test.parquet": {
+      "rows": 3510,
+      "sha256": "343babde2f6b81b4f7932da993d8092007f6d3190c01cffffbad2937345c6c95"
+    },
+    "data/emscad/test_labels.parquet": {
+      "rows": 3510,
+      "sha256": "7951556a1d15935246d1086088056f8e71b35a87f74c0bf509c9220f1f8b0b93"
+    },
+    "data/emscad/train.parquet": {
+      "rows": 8437,
+      "sha256": "b692d7b9217b787464852cb3bd2d5a6d02c588227ff87ebb479b70d65fec2ad0"
+    },
+    "raw/fake_job_postings.csv": {
+      "rows": 17880,
+      "sha256": "59253295129d8b6a27607f9904f7d4ddf4dbb0ee35e079c7eb51b58b5e62bf60"
+    },
+    "streams/emscad_seed0.json": {
+      "rows": 8343,
+      "sha256": "7deb1677678176f21f0560db1cbcaeadf114c446f2e7db20e151291a0f194ef9"
+    },
+    "streams/emscad_seed1.json": {
+      "rows": 8343,
+      "sha256": "6ec5793d6afd3951cad918ebc453672052e3e3b27c4cd80bb3ec4129081c41ba"
+    },
+    "streams/emscad_seed2.json": {
+      "rows": 8343,
+      "sha256": "7992da3aad03ef58275cee2c1c6754627242aef9725d8511b06ea6ac90f9faf3"
+    }
+  },
+  "lab_commit": "5d83a35c0564b254cb6945e3cf45ae67c21e072a",
+  "label_counts": {
+    "dev": {
+      "0": 1669,
+      "1": 86
+    },
+    "test": {
+      "0": 3339,
+      "1": 171
+    },
+    "train": {
+      "0": 8026,
+      "1": 411
+    }
+  },
+  "license": "CC0: Public Domain",
+  "source_url": "https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction",
+  "stream": {
+    "batch_size": 128,
+    "dropped": 94,
+    "init": 1687,
+    "n_batches": 52,
+    "seeds": [
+      0,
+      1,
+      2
+    ]
+  },
+  "upstream_commit": null
+}

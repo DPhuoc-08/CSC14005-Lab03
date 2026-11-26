@@ -1,5 +1,7 @@
 # Dữ liệu: ViReCAX cấm phát tán lại, không bao giờ commit
 /data/
+# Cache embedding (L-M1a): chia sẻ qua Kaggle Dataset private, không commit
+/cache/
 *.csv
 !reports/registry.csv
 !runs/**/versions.csv
@@ -21,3 +23,6 @@ __pycache__/
 .DS_Store
 .vscode/
 .idea/
+
+# Bảng và hình của báo cáo được commit
+!reports/tables/*.csv
