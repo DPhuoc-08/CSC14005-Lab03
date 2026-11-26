@@ -1,0 +1,15 @@
+commit: 4a1ff148251bfe639d130932a2f0bd821ee11150
+dirty: false
+libraries:
+  numpy: 2.5.5
+  pandas: 2.3.3
+  pyarrow: 26.0.1
+  pyyaml: 6.0.3
+  scikit-learn: 1.9.1
+  torch: 2.15.0
+  transformers: 4.57.6
+machine:
+  machine: arm64
+  processor: arm
+  system: Darwin
+python: 3.12.12
