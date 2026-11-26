@@ -1,4 +1,4 @@
-"""ViReCAX provenance; stream updates never open held-out test labels."""
+"""Dataset provenance; stream updates never open held-out test labels."""
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +42,7 @@ def _dimensions(n_train: int, batch_size: int) -> dict:
 
 
 def for_build(raw_dir: Path, frames: dict[str, pd.DataFrame]) -> dict:
-    """Start fresh provenance; dimensions are configured, seeds are not generated yet."""
+    """Start fresh ViReCAX provenance; dimensions are configured, seeds are not generated yet."""
     files = {f"raw/{split}.csv": file_metadata(raw_dir / f"{split}.csv", len(frame))
              for split, frame in frames.items()}
     if (raw_dir / "labels.json").exists():
@@ -53,16 +53,45 @@ def for_build(raw_dir: Path, frames: dict[str, pd.DataFrame]) -> dict:
             "stream": _dimensions(len(frames["train"]), 128)}
 
 
-def for_stream(train: pd.DataFrame, streams: list[contracts.Stream], batch_size: int) -> dict:
+def for_emscad_build(
+    raw_path: Path,
+    raw_rows: int,
+    dedup_dropped: int,
+    frames: dict[str, pd.DataFrame],
+    *,
+    source_url: str,
+    license_name: str,
+    dedup_details: dict[str, int] | None = None,
+) -> dict:
+    """Start fresh EMSCAD provenance with source, license, and dedup counts."""
+    files = {f"raw/{raw_path.name}": file_metadata(raw_path, raw_rows)}
+    result = {
+        "dataset": "emscad",
+        "upstream_commit": None,
+        "lab_commit": _lab_commit(),
+        "source_url": source_url,
+        "license": license_name,
+        "dedup_dropped": int(dedup_dropped),
+        "files": files,
+        "label_counts": {split: _label_counts(frame) for split, frame in frames.items()},
+        "stream": _dimensions(len(frames["train"]), 128),
+    }
+    if dedup_details is not None:
+        result["dedup_details"] = dedup_details
+    return result
+
+
+def for_stream(train: pd.DataFrame, streams: list[contracts.Stream], batch_size: int,
+               *, dataset: str = "virecax") -> dict:
     """Preserve build metadata; accumulate seeds only for the same stream dimensions."""
-    path = MANIFESTS_DIR / "virecax.json"
-    train_key = "data/virecax/train.parquet"
-    train_metadata = file_metadata(contracts.data_path("virecax", "train"), len(train))
+    path = MANIFESTS_DIR / f"{dataset}.json"
+    train_key = f"data/{dataset}/train.parquet"
+    train_metadata = file_metadata(contracts.data_path(dataset, "train"), len(train))
     dimensions = _dimensions(len(train), batch_size)
     if path.exists():
         result = json.loads(path.read_text(encoding="utf-8"))
         if result["files"].get(train_key) != train_metadata:
-            raise ValueError("Training data changed; rebuild ViReCAX provenance before streaming")
+            raise ValueError(f"Training data changed; rebuild {dataset} provenance before streaming")
         previous = result["stream"]
         if all(previous[key] == dimensions[key] for key in dimensions if key != "seeds"):
             dimensions["seeds"] = previous["seeds"]
@@ -71,7 +100,8 @@ def for_stream(train: pd.DataFrame, streams: list[contracts.Stream], batch_size:
                                if not key.startswith("streams/")}
     else:
         # A train-only export can generate streams without opening other splits.
-        result = {"dataset": "virecax", "upstream_commit": UPSTREAM_COMMIT,
+        result = {"dataset": dataset,
+                  "upstream_commit": UPSTREAM_COMMIT if dataset == "virecax" else None,
                   "files": {train_key: train_metadata}, "label_counts": {}}
     dimensions["seeds"] = sorted(set(dimensions["seeds"]) | {stream.seed for stream in streams})
     result.update(lab_commit=_lab_commit(), stream=dimensions)
@@ -81,5 +111,6 @@ def for_stream(train: pd.DataFrame, streams: list[contracts.Stream], batch_size:
 
 def write(manifest: dict) -> None:
     MANIFESTS_DIR.mkdir(parents=True, exist_ok=True)
-    (MANIFESTS_DIR / "virecax.json").write_text(
+    dataset = manifest["dataset"]
+    (MANIFESTS_DIR / f"{dataset}.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
