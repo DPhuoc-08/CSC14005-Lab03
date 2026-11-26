@@ -1,4 +1,4 @@
-# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, video, zip), BẢN NHÁP v0, CHƯA ĐÓNG BĂNG.
+# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, video, zip), v1.1, ĐÃ ĐÓNG BĂNG T6 20/11/2026 (SHA256SUMS). Muốn đổi: issue `change`, Phước duyệt, ra phiên bản mới.
 # Rubric của đề chỉ có 3 dòng điểm (Lab03.md l.192) và bonus (l.194-198). Cách chia thành tiêu chí con và số điểm
 # của từng tiêu chí con là DIỄN GIẢI NỘI BỘ của nhóm, không phải thang của trợ giảng. Mỗi tiêu chí con trích về mã Y
 # (Lab/Lab03/work/requirements.md). Điểm mô phỏng chỉ để tìm chỗ thiếu, không phải điểm thật.
@@ -20,7 +20,7 @@ documents:
 # check_by: script = lấy từ MECH (trích dòng MECH làm evidence) · reviewer = người chấm đọc và trích ·
 #           user = chỉ người có quyền truy cập kiểm được (Phước, ẩn danh trình duyệt) → UNVERIFIED kèm lý do nếu MECH không có.
 
-meta: {doc: R-SP, version: 1, drafted: 2026-11-18, revised: 2026-11-19, status: draft, approved_by_user: null, frozen: null}
+meta: {doc: R-SP, version: 1.1, drafted: 2026-11-18, revised: 2026-11-19, status: frozen, approved_by_user: DPhuoc-08, frozen: 2026-11-20}
 
 gates:
 - {id: G-01, check_by: user, source: "Y53 (l.182), Y51",
@@ -31,7 +31,7 @@ gates:
    pass_if: "REPORT có bảng kết quả trên EMSCAD với Macro F1 của ít nhất offline 100% và S1–S3."}
 - {id: G-03, check_by: script, source: "Y50 (l.161-178)",
    requirement: "Đủ 8 mục IEEE",
-   pass_if: "MECH `sections` tìm thấy đủ tiêu đề: Abstract, Introduction, Related Work, Proposed (Model/Method), Experimental Setup, Results and Discussion, Conclusion, References."}
+   pass_if: "MECH `sections` tìm thấy đủ tiêu đề: Abstract, Introduction, Related Work, Proposed (Model/Method), Experimental Setup, Results and Discussion, Conclusion, References. Không có MECH, hoặc MECH không có mục `sections`, thì UNVERIFIED; người chấm không đọc REPORT để thay script."}
 - {id: G-04, check_by: script, source: "Y48 (l.153)",
    requirement: "Video ≤ 30 phút",
    pass_if: "MECH `video.duration_sec` ≤ 1800 (đo bằng ffprobe trên file video sẽ nộp)."}
@@ -52,7 +52,7 @@ gates:
    pass_if: "MECH `pii` rỗng (regex SĐT Việt Nam, email, chuỗi 'người liên hệ: ' theo sau bởi tên không che) trên REPORT, README và mọi file trong zip."}
 - {id: G-10, check_by: reviewer, source: "Y32 (l.97)",
    requirement: "Ghi rõ không so trực tiếp được",
-   pass_if: "Mỗi bảng hoặc đoạn đặt số EMSCAD cạnh số ViReCAX, hoặc số của nhóm cạnh số của paper (khác giao thức: K-code), có câu nói rõ các con số không tương đương trực tiếp, kèm lý do."}
+   pass_if: "Mỗi bảng hoặc đoạn đặt số EMSCAD cạnh số ViReCAX, hoặc số của nhóm cạnh số của paper (khác giao thức: K-code), có câu nói rõ các con số không tương đương trực tiếp, kèm lý do. Nếu REPORT chưa có bảng hay đoạn nào đặt hai loại số như vậy cạnh nhau (bảng chỉ có khung hoặc TODO), thì UNVERIFIED, không phải PASS hay FAIL."}
 - {id: G-12, check_by: user, source: "Y45 (l.147)",
    requirement: "Một đại diện nộp bài",
    pass_if: "MECH `submission` ghi tên người nộp (một người) và có ảnh biên nhận Moodle trước 23:59 T6 11/12."}
@@ -64,9 +64,9 @@ criteria:
 # ------------------------------------------------------------ R1 · Research Paper Understanding (40)
 - {id: R1.1, points: 5, check_by: reviewer, source: "Y02, Y08, Y09, Y10, Y11",
    evidence_at: "REPORT §I Introduction",
-   full: "Nêu bài toán (3 lớp CLEAN/WARNING/SEEDING), vì sao dùng ML, learning setting (có giám sát, học trực tuyến theo lô); đủ tên paper, tác giả, năm 2026, venue Neural Computing and Applications, DOI 10.1007/s00521-026-12153-5; hạng SJR có năm tra; lý do chọn.",
-   partial: "Thiếu một trong: learning setting, hạng SJR, lý do chọn.",
-   missing: "Thiếu từ hai ý trở lên, hoặc thiếu DOI/venue."}
+   full: "Có đủ 7 ý: (a) bài toán (3 lớp CLEAN/WARNING/SEEDING); (b) vì sao dùng ML; (c) learning setting (có giám sát, học trực tuyến theo lô); (d) tên paper, tác giả, năm 2026; (e) venue Neural Computing and Applications và DOI 10.1007/s00521-026-12153-5; (f) hạng SJR kèm năm tra; (g) lý do chọn.",
+   partial: "Thiếu đúng một ý, và ý đó là (c), (f) hoặc (g).",
+   missing: "Thiếu từ hai ý trở lên, hoặc thiếu (a), (b), (d) hay (e)."}
 - {id: R1.2, points: 6, check_by: reviewer, source: "Y12",
    evidence_at: "REPORT §III-A",
    full: "Mô tả ý tưởng chính của paper (bộ dữ liệu 3 tác vụ, baseline BERT+CNN/LSTM, 3 chiến lược online) và khác gì hướng trước, có trích dẫn hướng trước.",
@@ -89,8 +89,8 @@ criteria:
    missing: "Không có."}
 - {id: R1.6, points: 5, check_by: reviewer, source: "Y16",
    evidence_at: "REPORT §IV-A",
-   full: "Nguồn và kích thước ViReCAX (8 437 / 1 205 / 2 412), tiền xử lý, giao thức 20/80, lô 128, M = 4, epoch 1 và 5, siêu tham số paper ghi (lr 0.01) đối chiếu code (1e-3), phần cứng RTX A6000.",
-   partial: "Thiếu đối chiếu paper–code hoặc thiếu tham số luồng.",
+   full: "Có đủ 8 ý: (a) nguồn và kích thước ViReCAX (8 437 / 1 205 / 2 412); (b) tiền xử lý; (c) giao thức 20/80; (d) lô 128; (e) M = 4; (f) epoch 1 và 5; (g) lr paper ghi 0.01 đối chiếu code 1e-3; (h) phần cứng RTX A6000.",
+   partial: "Thiếu đúng một ý.",
    missing: "Thiếu từ hai ý trở lên."}
 - {id: R1.7, points: 7, check_by: reviewer, source: "Y17, Y41",
    evidence_at: "REPORT §V-E",
@@ -107,7 +107,7 @@ criteria:
    evidence_at: "WALK; REPORT §III-D",
    full: "WALK có mục cho mọi module trong src/lab03/ và đủ 5 ý của l.77-85 (luồng chạy; nạp dữ liệu và định dạng; kiến trúc và vai trò tham số; huấn luyện/suy luận; cách sinh đầu ra trung gian và dự đoán).",
    partial: "Thiếu 1–2 ý hoặc 1 module.",
-   missing: "Thiếu ≥ 3 ý hoặc ≥ 2 module."}
+   missing: "Thiếu ≥ 3 ý hoặc ≥ 2 module. Một tiêu đề module trong WALK mà thân rỗng (chưa có câu nào) tính là thiếu module đó."}
 - {id: R2.3, points: 4, check_by: reviewer, source: "Y04, Y26, Y27, Y28",
    evidence_at: "REPORT §IV-B",
    full: "Vai trò train/dev/test trong luồng (dev dùng để chọn ở S2/S3 nên không báo cáo), cách chống rò rỉ (khóa test, cache chỉ đọc test không nhãn), cách tính độ đo trong code và cách so dự đoán với nhãn (argmax xác suất).",
@@ -125,8 +125,8 @@ criteria:
    missing: "Không có."}
 - {id: R2.6, points: 2, check_by: reviewer, source: "Y33, Y47",
    evidence_at: "README; REPORT §IV-B",
-   full: "Phiên bản Python và thư viện, siêu tham số, seed {0,1,2}, phần cứng (GPU cho cache, CPU cho chạy), lệnh chạy từng bảng.",
-   partial: "Thiếu seed hoặc thiếu phiên bản thư viện.",
+   full: "Có đủ 5 ý: (a) phiên bản Python và thư viện; (b) siêu tham số; (c) seed {0,1,2}; (d) phần cứng (GPU cho cache, CPU cho chạy); (e) lệnh chạy cho từng bảng.",
+   partial: "Thiếu đúng một ý.",
    missing: "Thiếu từ hai ý trở lên."}
 # ------------------------------------------------------------ R3 · Experimental Analysis and Discussion (40)
 - {id: R3.1, points: 5, check_by: reviewer, source: "Y37",
@@ -168,13 +168,12 @@ criteria:
    evidence_at: "VIDEO_NOTES",
    full: "VIDEO_NOTES có mốc phút cho đủ 4 ý của l.157 (trình bày cải tiến, demo cài đặt, so kết quả, giải thích) và mỗi thành viên có đoạn của mình.",
    partial: "Thiếu một ý hoặc một thành viên.",
-   missing: "Không có VIDEO_NOTES."}
+   missing: "VIDEO_NOTES có nhưng thiếu từ hai ý trở lên, hoặc thiếu từ hai thành viên trở lên. Chưa có file VIDEO_NOTES thì UNVERIFIED (luật 4 của grade.md), không phải MISSING."}
 # ------------------------------------------------------------ Bonus (+10)
-- {id: B.1, points: 0, check_by: reviewer, source: "Y58 (l.198)", gate_for_bonus: true,
+- {id: B.1, check_by: reviewer, source: "Y58 (l.198)", gate_for_bonus: true,
    evidence_at: "REPORT §III-C",
-   full: "Cải tiến là cơ chế mới, không chỉ đổi tham số (xem YT-04).",
-   partial: "—",
-   missing: "Chỉ đổi tham số → toàn bộ bonus = 0."}
+   requirement: "Cải tiến không chỉ là đổi tham số (điều kiện để có bonus)",
+   pass_if: "REPORT mô tả mỗi cải tiến là một cơ chế mới trong quy trình học, không chỉ đổi giá trị một tham số có sẵn (lr, epoch, batch, M, max length), như YT-04. Verdict là PASS, FAIL hoặc UNVERIFIED, không có điểm. B.1 không PASS thì B.2 và B.3 ghi 0 điểm, nhưng vẫn ghi verdict để biết chỗ thiếu."}
 - {id: B.2, points: 6, check_by: reviewer, source: "Y57 (l.196)",
    evidence_at: "REPORT §V-C; FACTS",
    full: "Ít nhất một cải tiến có cận dưới KTC 95% của hiệu Macro F1 (so với nền đăng ký) > 0 trên cả hai dataset.",

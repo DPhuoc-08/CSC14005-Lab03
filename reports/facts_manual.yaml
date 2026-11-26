@@ -1,6 +1,61 @@
-# Manual facts sourced from the ViReCAX paper (s00521-026-12153-5.pdf),
-# SCImago Journal Rank, and EMSCAD dataset statistics for check_numbers.py.
-# Schema required by lab03.eval.check_numbers: each entry has `value` and `source`.
+# Numbers taken from outside runs/ (issue #11, L-P3, section IV-A). Every entry needs `value` and `source`
+# (checked by lab03.eval.check_numbers). Paper = Nguyen et al. (2026), Neural Comput. Appl. 38:445,
+# DOI 10.1007/s00521-026-12153-5; page numbers are PDF pages (header "Page n of 34").
+# NOTE: reports/facts_manual.yaml is also edited in PR #39 (docs/report-paper-and-video); merge by union of keys.
+
+paper_virecax_total_samples:
+  value: 12054
+  source: "Paper Sec. 3.4, p. 9 (12,054 job postings; = 8437 + 1205 + 2412 of Table 7, p. 10)"
+
+paper_virecax_split_counts:
+  value: {train: 8437, dev: 1205, test: 2412}
+  source: "Paper Table 7, p. 10"
+
+paper_virecax_split_ratio:
+  value: [7, 1, 2]
+  source: "Paper Sec. 3.4, p. 9 (train:dev:test = 7:1:2)"
+
+paper_virecax_task1_label_counts:
+  value:
+    train: {clean: 3654, warning: 2767, seeding: 2016}
+    dev: {clean: 509, warning: 394, seeding: 302}
+    test: {clean: 1025, warning: 789, seeding: 598}
+  source: "Paper Table 7, p. 10"
+
+paper_virecax_task1_label_pct_train:
+  value: {clean: 43.31, warning: 32.80, seeding: 23.89}
+  source: "Derived from paper Table 7 (p. 10): 3654/8437, 2767/8437, 2016/8437, rounded to 2 decimals"
+
+paper_online_split:
+  value: {fixed_pct: 20, stream_pct: 80, s3_merge_every_m: 4}
+  source: "Paper Sec. 4.2, p. 14 (fixed:streaming = 2:8) and p. 14-16 (Strategy 3 example M = 4; M is described as a pre-defined factor)"
+
+paper_online_epochs:
+  value: [1, 5]
+  source: "Paper Table 16, p. 20 (column Epoch: 1 and 5; Offline rows use 5)"
+
+paper_hyperparameters:
+  value:
+    batch_size: 32
+    learning_rate: 0.01
+    epochs: 20
+    early_stopping_patience: 5
+    max_length_bertology: 512
+    max_length_phobert: 256
+    gpu_vram_gb: 48
+  source: "Paper Sec. 5.1, p. 17 (classification: batch 32, lr 0.01, 20 epochs, early stopping after 5 epochs without dev-loss decrease; padding 512, PhoBERT 256; Adam + cross-entropy; NVIDIA RTX A6000, 48GB VRAM)"
+
+code_hyperparameters:
+  value: {learning_rate: 0.001, learning_rate_exponent: -3}
+  source: "ViReCAX @223137a: baseline/coms/task_1/cnn_train_eval.sh:24 (offline DistilBERT-CNN); system/config.yaml:52 and system/processor/model_2n.py:319 (online classification)"
+
+code_online_lengths:
+  value: {classification: 400, aspect_analysis: 500}
+  source: "ViReCAX @223137a: system/config.yaml:54,61"
+
+code_online_batches:
+  value: {batch_size: 128, s3_merge_every_m: 4}
+  source: "ViReCAX @223137a: system/config.yaml:45-46"
 
 sjr_nca_2025_score:
   value: 1.067
@@ -17,17 +72,6 @@ sjr_nca_2025_ai_rank:
 sjr_nca_2025_software_rank:
   value: {rank: 79, total: 527}
   source: "SCImago, Software (Q1, 2025), checked 2026-11-26: https://www.scimagojr.com/journalrank.php?category=1712&year=2025&page=4"
-
-paper_virecax_total_samples:
-  value: 12054
-  source: "Nguyen et al. (2026), Abstract p. 1 & Section 3.4 p. 9 (Table 7: 8437 + 1205 + 2412)"
-
-paper_virecax_split_counts:
-  value:
-    train: 8437
-    dev: 1205
-    test: 2412
-  source: "Nguyen et al. (2026), Table 7, p. 10"
 
 paper_iaa_final:
   value:
@@ -125,52 +169,6 @@ emscad_splits:
     stream_batch_size: 128
     stream_dropped: 94
   source: "manifests/emscad.json & streams/emscad_seed{0,1,2}.json"
-
-paper_virecax_split_ratio:
-  value: [7, 1, 2]
-  source: "Paper Sec. 3.4, p. 9 (train:dev:test = 7:1:2)"
-
-paper_virecax_task1_label_counts:
-  value:
-    train: {clean: 3654, warning: 2767, seeding: 2016}
-    dev: {clean: 509, warning: 394, seeding: 302}
-    test: {clean: 1025, warning: 789, seeding: 598}
-  source: "Paper Table 7, p. 10"
-
-paper_virecax_task1_label_pct_train:
-  value: {clean: 43.31, warning: 32.80, seeding: 23.89}
-  source: "Derived from paper Table 7 (p. 10): 3654/8437, 2767/8437, 2016/8437, rounded to 2 decimals"
-
-paper_online_split:
-  value: {fixed_pct: 20, stream_pct: 80, s3_merge_every_m: 4}
-  source: "Paper Sec. 4.2, p. 14 (fixed:streaming = 2:8) and p. 14-16 (Strategy 3 example M = 4; M is described as a pre-defined factor)"
-
-paper_online_epochs:
-  value: [1, 5]
-  source: "Paper Table 16, p. 20 (column Epoch: 1 and 5; Offline rows use 5)"
-
-paper_hyperparameters:
-  value:
-    batch_size: 32
-    learning_rate: 0.01
-    epochs: 20
-    early_stopping_patience: 5
-    max_length_bertology: 512
-    max_length_phobert: 256
-    gpu_vram_gb: 48
-  source: "Paper Sec. 5.1, p. 17 (classification: batch 32, lr 0.01, 20 epochs, early stopping after 5 epochs without dev-loss decrease; padding 512, PhoBERT 256; Adam + cross-entropy; NVIDIA RTX A6000, 48GB VRAM)"
-
-code_hyperparameters:
-  value: {learning_rate: 0.001, learning_rate_exponent: -3}
-  source: "ViReCAX @223137a: baseline/coms/task_1/cnn_train_eval.sh:24 (offline DistilBERT-CNN); system/config.yaml:52 and system/processor/model_2n.py:319 (online classification)"
-
-code_online_lengths:
-  value: {classification: 400, aspect_analysis: 500}
-  source: "ViReCAX @223137a: system/config.yaml:54,61"
-
-code_online_batches:
-  value: {batch_size: 128, s3_merge_every_m: 4}
-  source: "ViReCAX @223137a: system/config.yaml:45-46"
 
 upstream_distilbert_cnn_task1_logged_f1_pct:
   value: {s1_e1: 44.67, s1_e5: 46.58, s2_e1: 50.67, s2_e5: 49.98}
