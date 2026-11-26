@@ -4,9 +4,9 @@ Ready to paste into Prism (IEEE template). Word counts are checked against issue
 
 ---
 
-## Issue #9 (`L-P1`) — §I-B Target Paper (168 words; limit ≤ 250)
+## Issue #9 (`L-P1`) — §I-B Target Paper (164 words; limit ≤ 250)
 
-We select *Abnormal job postings detection with explanation on Vietnamese job hunter platforms* by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do, published in *Neural Computing and Applications* (Springer, Vol. 38, Article 445, 2026; DOI: `10.1007/s00521-026-12153-5`). SCImago Journal & Country Rank lists the journal in Artificial Intelligence and Software. Its 2025 profile places it in Q1, with an SJR of 1.067, an H-index of 166, and a Software rank of 79 out of 527 (checked 25 November 2026).
+We select *Abnormal job postings detection with explanation on Vietnamese job hunter platforms* by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do, published in *Neural Computing and Applications* (Springer, Vol. 38, Article 445, 2026; DOI: `10.1007/s00521-026-12153-5`). In the 2025 SCImago Journal & Country Rank, the journal is Q1 in Artificial Intelligence (99 of 549) and Software (79 of 527). It has an SJR of 1.067 and an H-index of 166 (checked 26 November 2026).
 
 We chose this paper for three reasons. First, it introduces ViReCAX, a new Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it explicitly evaluates three batch online-learning strategies (S1–S3) alongside public reference code (`quocnguyenx43/ViReCAX`), enabling controlled CPU/GPU reproduction under frozen encoder embeddings. Third, the authors' online results show pronounced version-to-version F1 oscillation and single-seed evaluation, leaving clear room for continual-learning improvements (experience replay and EMA weight averaging) and cross-dataset validation on EMSCAD.
 
