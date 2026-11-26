@@ -1,0 +1,15 @@
+commit: 9581137cf6827cd2cd0edd4e4ba27daaa8a1792a
+dirty: false
+libraries:
+  numpy: 2.5.5
+  pandas: 2.3.3
+  pyarrow: 26.0.1
+  pyyaml: 6.0.4
+  scikit-learn: 1.9.1
+  torch: null
+  transformers: null
+machine:
+  machine: x86_64
+  processor: ''
+  system: Linux
+python: 3.12.16
