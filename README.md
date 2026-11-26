@@ -24,7 +24,176 @@ pytest -q
 | ViReCAX | Not redistributable. Request it from the authors (User Agreement in the original repo). For grading, a copy is shared privately with the teaching assistant: *TODO link* | `data/virecax/` |
 | EMSCAD | Public: *TODO link* | `data/emscad/` |
 
-Preparation commands: *TODO (L-I1, L-I2).* Test labels are stored separately in `data/<ds>/test_labels.parquet` and are read only by `python -m lab03.eval.report --unlock-test`.
+ViReCAX preparation is implemented below; EMSCAD preparation remains TODO (L-I2).
+Test labels are stored separately in `data/<ds>/test_labels.parquet`; training and
+stream generation never read this file. Evaluation must use the unlock gate in issue #1.
+
+### ViReCAX original splits (issue #3)
+
+Run from the repository root with Python 3.12:
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python -m pytest -q tests/test_virecax.py tests/test_stream.py
+.venv/bin/python -m pytest -q
+```
+
+Obtain the **original** train/dev/test splits through the authors' authorized
+access process. Put those CSV files in a private directory as `train.csv`,
+`dev.csv`, `test.csv` (UTF-8, header row). These filenames are our adapter's input
+convention, not a verified claim about the restricted distribution's filenames.
+Do not create new splits, combine them, or treat the public ten-row sample as the
+full dataset. Quoted multiline CSV values are supported. No downloader is included.
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lab03.data.virecax --raw-dir '/path/to/authorized-original-splits'
+```
+
+The reader accepts the public sample's English headers, or the corresponding
+Vietnamese captions below, independently of input column order. Supplying both
+aliases for one field is rejected. Field order follows `baseline/utils.py`:
+
+| Caption | CSV header |
+|---|---|
+| tiêu đề | title |
+| ngành nghề | job_type |
+| mô tả | body |
+| kinh nghiệm | experience |
+| học vấn | education |
+| bằng cấp | certification |
+| quyền lợi | benefit |
+| tên công ty | company_name |
+| địa chỉ | location |
+| số điện thoại | phone |
+| người liên hệ | contact_name |
+| số lượng tuyển | vacancy |
+| hình thức hợp đồng | contact_type |
+| hình thức trả lương | salary_type |
+| lương tối thiểu | min_salary |
+| lương tối đa | max_salary |
+| giới tính | gender |
+| năm sinh | birth_year (local alias) |
+| tuổi | age (local alias) |
+| tuổi thấp nhất | min_age |
+| tuổi cao nhất | max_age |
+
+`năm sinh` and `tuổi` do not occur in the public raw sample header; if absent,
+their values are empty. Other feature columns and `label` are required. Empty
+cells become empty strings, while literal `NA` is retained. Feature values pass
+through NFC → entity decoding and HTML removal → emoji removal → lowercasing
+→ whitespace collapse, in that order.
+Block HTML tags introduce spaces; inline tags preserve adjoining punctuation.
+Script/style contents are removed, and HTML stripping also removes
+angle-bracketed masked name placeholders such as `<XXX>` (matching BeautifulSoup
+in upstream `system/client_handler/preprocess.py`). Emoji sequences (including skin tones, ZWJ,
+flags and keycaps) are replaced with spaces using `emoji`, rather than deleting
+whole Unicode ranges. Vietnamese accents, numbers, slashes, percent signs and
+other punctuation remain, including `20h/1 tuần`. The classification text is
+`[CLS] tiêu đề: … [SEP] … tuổi cao nhất: … [SEP]`. Captions and special tokens
+are fixed; only values are lowercased. Labels, aspects, explanations, `pre_tasks`,
+IDs and other metadata never enter the text.
+
+String labels `clean/warning/seeding` are case-insensitive. Our output mapping
+is `["CLEAN", "WARNING", "SEEDING"]` (indices 0, 1, 2), matching upstream
+`baseline/functions.py:174` (`class_names = ['clean', 'warning', 'seeding']`).
+The original CSVs use textual labels; if numeric input labels `0/1/2` are ever
+supplied, the reader requires an explicit `<raw-dir>/labels.json` list containing
+each of these three class names once in the source's numeric order and converts
+that mapping into our canonical output order without guessing or fitting an
+encoder on test labels.
+
+`recruitment_id` (public raw header), or `id`, is retained verbatim as a string,
+including leading zeroes. Without either column, IDs are
+`virecax:<split>:<zero-based-row-position>`, stable for unchanged input row order.
+Empty, padded, duplicate or cross-split overlapping IDs, empty splits, invalid
+labels, missing features and ambiguous/duplicate headers are rejected before
+export starts. Generated positional IDs cannot detect source postings duplicated
+across files; source membership still requires the authorized original splits.
+No rows are dropped or reordered. The export writes:
+
+- `data/virecax/{train,dev}.parquet`: `id,text,label`.
+- `data/virecax/test.parquet`: `id,text` only.
+- `data/virecax/test_labels.parquet`: `id,label`, in exactly test row order.
+- `data/virecax/labels.json`: the output class-name list by index.
+
+`Splits.load("virecax")` loads the exported splits without opening test labels.
+Generation uses only training IDs and labels:
+
+```bash
+PYTHONPATH=src .venv/bin/python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
+```
+
+This produces `streams/virecax_seed{0,1,2}.json` via `Stream.save()`.
+`--batch-size` defaults to 128. The initialization size is `floor(0.2 * N)`;
+scikit-learn selects it with label stratification and integer `random_state=seed`.
+NumPy's local `default_rng(seed)` shuffles the remainder. The first
+`floor(n_stream / batch_size)` complete batches are retained and the remaining
+IDs discarded. There is no stratification within individual batches. Retained
+IDs are unique and disjoint from initialization; zero complete batches are valid.
+For 8,437 training rows this gives 1,687 init IDs, 52 batches of 128, and 94
+discarded IDs, for each seed 0/1/2.
+At least two examples per class and room for each class on both sides are
+required; allocation that rounds out a rare class is rejected explicitly.
+Seeds must be integers in `[0, 2**32)`; invalid fractions and batch sizes fail.
+Reproducibility requires the same input row order and dependency versions;
+record the resolved versions with each real experiment.
+
+Both build and stream write `manifests/virecax.json`. It records `dataset`,
+`upstream_commit` (`223137a`, supplied by issue #3), `lab_commit` (the current Git
+HEAD, which does not include uncommitted changes, or `"unknown"` outside a Git
+repository), `files`, `label_counts`, and
+`stream` (`init`, `batch_size`, `n_batches`, `dropped`, `seeds`). Counts come from
+the inputs. Build records all split label counts with string numeric label keys,
+source CSV hashes, optional source label mapping, and exported file hashes.
+File keys use `raw/<filename>` for private inputs and repository-relative names
+for outputs. Each file has SHA-256 and `rows`: CSV/parquet records, label-name
+entries for labels.json, or retained IDs (init plus batches) for stream JSON.
+
+Build records default stream dimensions with `seeds: []`; it does not generate
+streams. Stream preserves build provenance without opening test labels and adds
+actual generated seeds and stream file metadata. Repeated runs accumulate seeds
+for the same dimensions; changing batch size resets the recorded stream files
+and seeds. Older files on disk are not claimed by that manifest. Rebuilding
+resets provenance and generated-seed metadata. A train-only stream invocation
+without a build manifest records only training provenance; use build first for
+all split/source metadata. Changed training hashes require rebuilding first.
+
+### Provenance and limits
+
+Upstream was checked on **2026-11-18**, default branch **master**:
+
+- [baseline/utils.py](https://github.com/quocnguyenx43/ViReCAX/blob/master/baseline/utils.py):
+  21 captions, classification token layout and exclusion of annotation fields.
+- [Public sample header](https://github.com/quocnguyenx43/ViReCAX/blob/master/data-sample/train_sample_10.csv):
+  English raw feature names, `recruitment_id` and textual labels. No sample posting
+  text is copied into this repository or its tests.
+- [system/client_handler/preprocess.py](https://github.com/quocnguyenx43/ViReCAX/blob/master/system/client_handler/preprocess.py):
+  HTML stripping and entity decoding. Lowercasing and emoji removal follow issue
+  #3; these inspected functions do not establish every offline preprocessing step.
+- [Upstream README](https://github.com/quocnguyenx43/ViReCAX/blob/master/README.md):
+  signed User Agreement required for full-data access. The code's MIT license
+  does not establish permission to redistribute the dataset.
+
+Issue #3 supplies upstream commit `223137a`; the restricted distribution's
+schema and public loader have not been verified in this environment. The supported adapter layout above is
+explicit; check it against the authorized delivery before claiming reproduction.
+Upstream `baseline/utils.py:21-23` assigns field captions **by column position**,
+so with 19 raw feature columns, `min_age` and `max_age` receive the `"năm sinh"`
+and `"tuổi"` captions; selecting features **by column name** and leaving absent
+`"năm sinh"`/`"tuổi"` empty is our deliberate deviation (**K2**). We also use
+empty values for missing cells and a standard-library HTML parser with block
+spacing and script/style removal. These are local normalization choices, not
+claims of byte-identical upstream preprocessing.
+
+Issue #3 explicitly establishes that this paper-specific pipeline differs from
+project P0 and must not import ViJobGuard code; this implementation is independent.
+Other P0 details are unavailable, so no further differences are asserted.
+Tests use only invented data in temporary directories. Steps 4–5 of issue #3
+require building from the authorized original CSVs and committing
+`streams/virecax_seed{0,1,2}.json` and `manifests/virecax.json` (never parquet);
+synthetic tests verify the pipeline before real CSV delivery and artifact
+commits are added on this PR.
 
 ## Layout
 

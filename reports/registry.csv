@@ -1,1 +1,1 @@
-ngay,nguoi,ma,gia_thuyet,du_doan,ly_do,phan_tich
+date,owner,id,configs,baseline,hypothesis,primary_metric,success_rule,prediction,rationale,analysis
