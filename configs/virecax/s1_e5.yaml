@@ -1,0 +1,11 @@
+# Lần chạy thử TransformerLearner (issue #8): S1, E = 5, DistilBERT-CNN trên cache. Seed truyền qua --seed.
+# Khóa theo lược đồ cố định batch_size trong configs/example.yaml.
+# Commit cùng một dòng reports/registry.csv TRƯỚC khi chạy bản thật.
+dataset: virecax
+learner: distilbert-cnn
+strategy: s1
+init_frac: 0.2
+batch_size: 128           # 52 lô x 128 tin (#3)
+init_epochs: 20           # tối đa 20 epoch, patience 5 theo loss dev (baseline/functions.py:81-157)
+init_patience: 5
+batch_epochs: 5           # E = 5
