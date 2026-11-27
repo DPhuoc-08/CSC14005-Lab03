@@ -179,8 +179,8 @@ upstream_distilbert_cnn_task2_logged_f1_pct:
   source: "ViReCAX @223137a, system/experiments/results/1/strat{0,1,2}/task2_distil_cnn_20_80_{1,5}epoch_*_evaltest*.csv, avg_f1 as percentages"
 
 upstream_distilbert_cnn_s1_v1_dev_f1:
-  value: {e1: 0.245, e5: 0.364}
-  source: "ViReCAX @223137a, system/experiments/results/1/strat0/task1_distil_cnn_20_80_{1,5}epoch_s0_evaldev.csv, version 1"
+  value: 0.363991779815335
+  source: "ViReCAX @223137a, system/models/v1_dev/task_1_cnn_distil.json, initial Task 1 version-1 record"
 
 upstream_accuracy_denominators:
   value: {task1_dev: 1206, task1_test: 2414, task2_dev: 88, task2_test: 56}

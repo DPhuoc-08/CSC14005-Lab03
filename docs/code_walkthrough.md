@@ -147,3 +147,11 @@ Improvement 2 serves an exponential moving average of the weights instead of the
 **`facts.yaml` schema.** `_meta: {generated_at, commit, unlocked}`; `<ds>.<config>.<split>.<metric>: {mean, std, n_seeds, runs}`; `<ds>.<A>_vs_<B>.<split>.diff_macro_f1: {mean, ci_low, ci_high, B, runs_a, runs_b}`. It is generated, never edited by hand. Numbers from outside `runs/` go to `reports/facts_manual.yaml`, each with a `source`.
 
 **`eval/check_numbers.py`.** Extracts text with `pypdf`, finds every decimal number, and compares it with the values in `facts.yaml` and `facts_manual.yaml`: a number matches, sign included, if it equals `round(value*100, 2)`, `round(value, 4)` or `round(value, 2)` (so `0.0123` does not match `-0.0123`). Everything else goes to `unsourced` in the JSON output (exit code 1). Section/figure/table numbers, DOIs and version strings are ignored.
+
+## Upstream evidence script (Đạt)
+
+`scripts/upstream_evidence.py` reads the original ViReCAX results at commit `223137a` and prints a Markdown report. It downloads public CSV logs and version-1 JSON records or reads them from `--checkout`, which must point to the pinned revision. It reads the local ViSoBERT cache manifest for the pooler seed and checksum.
+
+For each dev CSV, the script selects the version with the highest logged Macro F1. For test CSVs, it prints every evaluated version. It searches denominators from 10 to 3,000 for the smallest N that makes every accuracy multiplied by N integer within 1e-6. It displays denominators per file and pools them by task and split, then compares the logged scores with Tables 16 and 17. Missing Task 1 S3 rows are shown explicitly.
+
+The script reads no local test labels and trains no model. With `--lstm-check`, it runs a seeded CPU forward pass to show how changing one synthetic input affects another with a two-dimensional LSTM input. The generated report, including this check, is saved in `reports/upstream_evidence.md`.

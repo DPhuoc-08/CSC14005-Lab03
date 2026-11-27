@@ -5,8 +5,11 @@ import argparse
 import csv
 import io
 import itertools
+import json
+import math
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.request import urlopen
@@ -34,28 +37,43 @@ def log_path(task: int, strategy: int, epochs: int, split: str) -> Path:
     return LOGS / f"strat{index}" / f"task{task}_distil_cnn_20_80_{epochs}epoch_s{index}_eval{split}{suffix}.csv"
 
 
+def read_source(path: Path, checkout: Path | None) -> str:
+    if checkout is not None:
+        return (checkout / path).read_text(encoding="utf-8-sig")
+    url = f"{RAW}/{path.as_posix()}"
+    if shutil.which("curl"):
+        return subprocess.check_output(
+            ["curl", "--fail", "--silent", "--show-error", "--max-time", "30", url],
+            encoding="utf-8-sig",
+        )
+    with urlopen(url, timeout=30) as response:
+        return response.read().decode("utf-8-sig")
+
+
 def load_log(key: LogKey, checkout: Path | None) -> tuple[LogKey, list[dict]]:
     path = log_path(*key)
     try:
-        if checkout is not None:
-            content = (checkout / path).read_text(encoding="utf-8-sig")
-        elif shutil.which("curl"):
-            content = subprocess.check_output(
-                ["curl", "--fail", "--silent", "--show-error", "--max-time", "30", f"{RAW}/{path.as_posix()}"],
-                encoding="utf-8-sig",
-            )
-        else:
-            with urlopen(f"{RAW}/{path.as_posix()}", timeout=30) as response:
-                content = response.read().decode("utf-8-sig")
-        rows = list(csv.DictReader(io.StringIO(content)))
+        rows = list(csv.DictReader(io.StringIO(read_source(path, checkout))))
         if not rows:
             raise ValueError("empty results file")
         return key, [
-            {"version": int(row["version"]), "acc": float(row["acc"]), "f1": float(row["avg_f1"])}
+            {"version": int(row["version"]), "id": row["_id"], "acc": float(row["acc"]),
+             "precision": float(row["avg_pre"]), "recall": float(row["avg_recall"]), "f1": float(row["avg_f1"])}
             for row in rows
         ]
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
         raise SystemExit(f"{path}: {exc}") from exc
+
+
+def initial_models(checkout: Path | None) -> list[dict]:
+    models = []
+    for task in (1, 2):
+        path = Path(f"system/models/v1_dev/task_{task}_cnn_distil.json")
+        try:
+            models.append(json.loads(read_source(path, checkout))[0])
+        except (OSError, ValueError, IndexError, subprocess.CalledProcessError) as exc:
+            raise SystemExit(f"{path}: {exc}") from exc
+    return models
 
 
 def denominator(rows: list[dict]) -> int | None:
@@ -64,7 +82,21 @@ def denominator(rows: list[dict]) -> int | None:
                  if all(abs(row["acc"] * n - round(row["acc"] * n)) < 1e-6 for row in rows)), None)
 
 
-def print_evidence(logs: dict[LogKey, list[dict]]) -> None:
+def print_evidence(logs: dict[LogKey, list[dict]], initial: list[dict]) -> None:
+    first = {e: next(row for row in logs[1, 1, e, "dev"] if row["version"] == 1) for e in (1, 5)}
+    cls_model, acsa_model = initial
+    same_id = first[1]["id"] == first[5]["id"] == cls_model["_id"]["$oid"]
+    same_metrics = all(
+        math.isclose(first[1][field], first[5][field], rel_tol=0, abs_tol=1e-8)
+        for field in ("acc", "precision", "recall")
+    )
+    if not same_id or not same_metrics:
+        raise SystemExit("Task 1 version 1 does not match the shared initial-model record")
+    if (abs(first[1]["f1"] - acsa_model["avg_f1"]) > 1e-8
+            or abs(first[5]["f1"] - cls_model["avg_f1"]) > 1e-8):
+        raise SystemExit("Unexpected version-1 Macro F1 in the pinned logs")
+    manifest_path = Path("manifests/cache_virecax_visobert.json")
+    manifest = json.loads((Path(__file__).resolve().parents[1] / manifest_path).read_text(encoding="utf-8"))
     print("# Evidence from the original ViReCAX repository\n")
     print(f"The [public code and logs at `{REVISION[:7]}`]({SOURCE}) accompany "
           "[Nguyen et al. (2026)](https://doi.org/10.1007/s00521-026-12153-5). "
@@ -92,8 +124,10 @@ def print_evidence(logs: dict[LogKey, list[dict]]) -> None:
             values.append(denominator(rows))
         print(f"| {task} | {values[0]} | {values[1]} |")
 
+    print("\nThe paper reports 1,205 dev and 2,412 test postings for Task 1. The pooled log denominators are 1,206 and 2,414.")
+
     print("\n## DistilBERT-CNN comparison with Tables 16 and 17\n")
-    print("F1 is shown as a percentage. The paper reports the same online rows for this model in both tables.\n")
+    print("F1 is shown as a percentage. Table 17 repeats the Table 16 Task 1 rows for this model. The Table 17 comparisons below use Task 2 logs.\n")
     print("| Paper table | Strategy | Epochs | Paper version | Paper F1 | Log version | Log F1 |")
     print("|---|---|---|---|---|---|---|")
     for task in (1, 2):
@@ -105,27 +139,41 @@ def print_evidence(logs: dict[LogKey, list[dict]]) -> None:
             print(f"| {15 + task} | S{strategy} | {epochs} | {version} | {score:.2f} | {observed} |")
 
     print("\n## Reading the evidence\n")
+    print("This section interprets the computed tables using the pinned source code and the paper. "
+          "The observations are written out here so they can be checked against those sources.\n")
     print("- D10. In Task 1, S2 evaluates the dev-best v33 and v41. S1 evaluates v53 at both epoch counts. "
-          "The logged S1 E=5 and S2 E=5 F1 values round to 46.58 and 49.98, "
-          "one hundredth of a point above the printed values.")
-    first = {e: next(row["f1"] for row in logs[1, 1, e, "dev"] if row["version"] == 1) for e in (1, 5)}
-    print("- D11. The initial baseline serializes fields by position in `baseline/utils.py:18–28`. "
+          "All four logged F1 percentages match Table 16 when truncated to two decimal places. "
+          "Rounding S1 E=5 and S2 E=5 gives 46.58 and 49.98.")
+    print("- D11. The initial baseline serializes fields by position in `baseline/utils.py:6–28`. "
           "The stream renames, reorders and serializes fields in `system/experiments/utils.py:31–87` "
           "and `system/experiments/train_to_mongo.py:18–34`. "
-          f"S1 v1 dev F1 is {first[1]:.3f} at E=1 and {first[5]:.3f} at E=5. "
-          "The logs alone cannot isolate the effect of the template change.")
-    print("- D12. The S3 query in `system/processor/online_training_3.py:53–58` uses "
-          "`_id > last_processed_id_1` when a stored offset exists and an empty filter when the offset is 0. "
-          "A fresh stream starts with an empty filter and reads from its first record.")
-    print("- D13. In `system/processor/model_2n.py:665–710`, the ACSA loop replaces predictions and ground truth "
-          "at each batch, then averages accuracy across four aspects. The pooled minimum N of 56 "
-          "is consistent with 14 posts across four aspects.")
+          "Both Task 1 dev logs use the same version-1 record (same ID and the same accuracy, precision and recall to log precision). "
+          f"Its initial-model Macro F1 is {cls_model['avg_f1']:.3f} in `system/models/v1_dev/task_1_cnn_distil.json`. "
+          f"The E=1 log lists {first[1]['f1']:.3f}, which equals the Task 2 version-1 Macro F1 "
+          "in `system/models/v1_dev/task_2_cnn_distil.json`. "
+          "`system/README.md:84` instructs users to create the initial version-1 record. "
+          "The logs do not measure the effect of the template change.")
+    print("- D12. With no stored offset, S3 uses the ID of the first training record and queries "
+          "`_id > offset` (`system/processor/online_training_3.py:33–38,57`), so a fresh stream skips that "
+          "record. S1 and S2 fall back to `'0'` and an empty filter (`online_training_1.py:30–35,52`).")
+    print("- D13. The ACSA loop overwrites predictions and labels at each batch and averages accuracy "
+          "over four aspects (`system/processor/model_2n.py:665–710`). The loader shuffles postings "
+          "(`model_2n.py:378–396`). With batches of 32, only the last 22 dev or 14 test postings contribute "
+          "to the logged metric, consistent with denominators 88 and 56. The randomly drawn subset can vary "
+          "between evaluations, so the logs do not support a comparison on a fixed set of Task 2 postings.")
     print("- D14. In `baseline/models.py:75–82,103–113`, the LSTM receives a two-dimensional embedding tensor. "
           "Run `python scripts/upstream_evidence.py --lstm-check` with PyTorch installed to check batch coupling.")
     print("- D15. Table 16 reports both E=1 and E=5. The paper emphasizes the Task 1 result of 52.62 "
           "at E=1 on p. 19. The logged S2 test versions agree with the dev-best versions.")
     print("- D16. The Task 1 offline rows in Tables 12 and 16 share accuracy, precision and recall "
           "(56.14, 58.98, 53.90). Their Macro F1 values are 56.32 and 53.64, respectively.")
+    print("- D17. ViSoBERT uses `pooler_output` (`baseline/models.py:107–108`, "
+          "`system/processor/model_2n.py:133–134`). The checkpoint lacks "
+          "`pooler.dense.weight` and `pooler.dense.bias`, so the pooler starts with random weights. "
+          "The baseline freezes the encoder (`baseline/models.py:67–71`), leaving those weights fixed. "
+          f"The lab sets the pooler seed to {manifest['random_init_seed']} and records SHA-256 "
+          f"`{manifest['random_init_sha256']}` in `{manifest_path.as_posix()}`. "
+          "The embeddings are reproducible within float32 error across CPU architectures.")
 
 
 def check_lstm() -> None:
@@ -164,10 +212,11 @@ def main() -> None:
     ]
     with ThreadPoolExecutor(max_workers=4) as pool:
         logs = dict(pool.map(lambda key: load_log(key, args.checkout), keys))
-    print_evidence(logs)
+    print_evidence(logs, initial_models(args.checkout))
     if args.lstm_check:
         check_lstm()
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     main()
