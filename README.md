@@ -14,7 +14,7 @@ Run these commands from the repository root. Set `PYTHONPATH` in each new shell 
 
 ```bash
 uv venv --python 3.12
-source .venv/bin/activate
+source .venv/bin/activate   # Windows (PowerShell): .venv\Scripts\Activate.ps1
 uv pip install -r requirements.txt
 export PYTHONPATH=src
 python -m pytest -q

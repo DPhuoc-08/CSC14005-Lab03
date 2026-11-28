@@ -136,14 +136,20 @@ def test_headings_numbering_styles():
     assert "Conclusion" in cs.find_headings("In conclusion we see\n")[1]
 
 
+# Chuỗi giả được ghép lúc chạy để mã nguồn không chứa mẫu khớp regex của check_pii
+# (nếu không, chính repo của nhóm sẽ FAIL khi đóng gói vào code/).
+FAKE_PHONE = "09" + "12345678"
+FAKE_EMAIL = "a.b+c" + "@" + "example.com"
+
+
 @pytest.mark.parametrize("text,kinds", [
-    ("call 0912345678 now", ["phone"]),
-    ("call 091 234 5678", ["phone"]),
-    ("call +84 912 345 678", ["phone"]),
-    ("call 0912.345.678", ["phone"]),
-    ("mail a.b+c@example.com", ["email"]),
+    (f"call {FAKE_PHONE} now", ["phone"]),
+    ("call 09" + "1 234 5678", ["phone"]),
+    ("call +84" + " 912 345 678", ["phone"]),
+    ("call 09" + "12.345.678", ["phone"]),
+    (f"mail {FAKE_EMAIL}", ["email"]),
     ("macro F1 0.912345678 and 0.8123", []),            # số thực, không phải SĐT
-    ("sha 0912345678abcdef", []),                       # dính chữ
+    (f"sha {FAKE_PHONE}abcdef", []),                    # dính chữ
     ("id 1234567890123", []),
     ("seed 42, 20 samples, F1 0.8123 ± 0.0041", []),
 ])
@@ -152,9 +158,10 @@ def test_pii_patterns(text, kinds):
 
 
 def test_pii_reports_masked_location(tmp_path):
-    c = cs.check_pii({"zip:code/README.md": "contact hiep@example.com", "pdf:r.pdf": "clean"})
+    email = "hiep" + "@" + "example.com"
+    c = cs.check_pii({"zip:code/README.md": f"contact {email}", "pdf:r.pdf": "clean"})
     assert c["status"] == "FAIL"
-    assert "zip:code/README.md" in c["detail"] and "hiep@example.com" not in c["detail"]
+    assert "zip:code/README.md" in c["detail"] and email not in c["detail"]
 
 
 def test_main_writes_json_and_exit_code(tmp_path, no_ffprobe):
@@ -165,7 +172,7 @@ def test_main_writes_json_and_exit_code(tmp_path, no_ffprobe):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["summary"] == {"pass": 5, "fail": 0, "unverified": 1}
 
-    bad = make_zip(tmp_path / "[Group09].zip", extra={"report.pdf": pdf.read_bytes(), "code/data/t.parquet": b"x", "code/README.md": "0912345678"})
+    bad = make_zip(tmp_path / "[Group09].zip", extra={"report.pdf": pdf.read_bytes(), "code/data/t.parquet": b"x", "code/README.md": FAKE_PHONE})
     assert cs.main(["--zip", str(bad), "--pdf", str(pdf), "--group-id", "07", "--out", str(out)]) == 1
     statuses = {c["id"]: c["status"] for c in json.loads(out.read_text(encoding="utf-8"))["checks"]}
     assert statuses["zip_name"] == statuses["forbidden_files"] == statuses["pii"] == "FAIL"
