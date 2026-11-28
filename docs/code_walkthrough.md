@@ -95,6 +95,16 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 ## Transformer learner: `learners/transformer.py` (Khang)
 
+**Flow.** `TransformerLearner` implements the `Learner` protocol. The frozen DistilBERT encoder is not run here: `lab03.embed` has already turned every text into a 768-d vector and stored it in `cache/<ds>_<bb>.npy` with a row-aligned `.ids.json`. The constructor loads both and builds a dict `SHA1(text) -> row`. `fit`, `predict_proba`, `snapshot`, `restore` and `reset_optimizer` then work only on the small classification head.
+
+**Inputs and outputs.** `fit(texts, labels, epochs)` and `predict_proba(texts)` take raw texts; each is looked up by SHA1 of its UTF-8 bytes (a missing text raises `KeyError` without printing the text). `predict_proba` returns an `(n, n_classes)` array equal to `exp(log_softmax)`, so each row sums to 1.
+
+**Architecture.** The 768-d vector is treated as a one-channel sequence: `Conv1d(1,64,k=64,pad=64)` - ReLU - `Conv1d(64,32,k=32,pad=32)` - ReLU - global max pool - `Linear(32,512)` - Dropout 0.4 - ReLU - `Linear(512,256)` - Dropout 0.4 - ReLU - `Linear(256,C)` - `log_softmax`, as in the original `baseline/models.py`. Heads are created through a name-to-builder table, so the LSTM head of L-E5 (#30) only needs one more builder.
+
+**Training and inference.** `fit` runs in `train()` mode with Adam (lr 1e-3) and minibatch 32, using `CrossEntropyLoss` on the log-probabilities (equivalent to NLL). Minibatch order comes from a `torch.Generator(seed)`; dropout masks come from a private RNG stream, so the same seed gives the same result and the global torch RNG is untouched. `predict_proba` runs in `eval()` under `no_grad`.
+
+**Intermediate outputs and predictions.** `snapshot()` returns a CPU copy of the head's `state_dict` (no optimizer), which S2/S3 use to roll back and EMA averages. `restore()` loads it back. `reset_optimizer()` creates a fresh Adam, which the strategies call after the initial training, as the original code does. Predictions are the class probabilities that `RunLogger` saves for dev and test.
+
 ## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
 
 The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.

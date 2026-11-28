@@ -1,0 +1,20 @@
+{
+  "dataset": "virecax",
+  "backbone": "distilbert-base-multilingual-cased",
+  "hf_revision": "45c032ab32cc946ad88a166f7cb282f58c753c2e",
+  "missing_keys": [],
+  "random_init_seed": null,
+  "random_init_sha256": null,
+  "transformers_version": "4.57.6",
+  "torch_version": "2.11.0+cu130",
+  "n": 12054,
+  "dim": 768,
+  "npy_sha256": "69fcd82d9dc40f5ca314725b2058823a9e5a286609870a7f9c543be41df87f1e",
+  "dataset_manifest_sha256": "d686ec60a7e349feb3d02f173519a483f2359b8a417bd6b4b065f04ebf0c4134",
+  "minutes": 3.35,
+  "truncated_frac": {
+    "train": 0.176603,
+    "dev": 0.160996,
+    "test": 0.162106
+  }
+}
