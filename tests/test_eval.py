@@ -141,7 +141,7 @@ def test_report_outputs_and_schema(lab):
     paths, _ = lab
     facts = report.generate(paths, n_boot=200)
     on_disk = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
-    assert set(on_disk["_meta"]) == {"generated_at", "commit", "unlocked"}
+    assert set(on_disk["_meta"]) == {"generated_at", "commit", "unlocked", "e_star"}
     assert on_disk["_meta"]["unlocked"] == {"virecax": False, "emscad": False}
     entry = on_disk["emscad.s2_e1.dev.macro_f1"]
     assert set(entry) == {"mean", "std", "n_seeds", "runs"} and entry["n_seeds"] == 3 and len(entry["runs"]) == 3

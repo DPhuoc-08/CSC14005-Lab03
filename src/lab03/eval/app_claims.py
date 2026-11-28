@@ -1,0 +1,185 @@
+"""Bảng và hình C1, C2 cho báo cáo §V-C (issue #16 bước 8–9 và #69, L-X3/L-O5 · Hiệp). `report.generate` gọi cho từng dataset, split.
+
+Cách đo đã đăng ký trước trong reports/registry.csv (dòng C1, C2):
+- C1: `train_sec` trung bình mỗi lần cập nhật của S2 (E*) so với `train_sec` của offline 100%, cùng thiết bị;
+  hiệu Macro F1 (S2 E* trừ offline 100%, mô hình phục vụ sau lô cuối) với KTC paired bootstrap.
+- C2: recall bất thường ở top 10/20/30% theo rủi ro so với thứ tự đến (proxy: thứ tự dòng của file split).
+E* chọn từ DEV (trung bình F1 mô hình phục vụ sau lô cuối qua S1, S2, S3 và các seed; hòa thì E=5), kể cả khi báo cáo test.
+
+Đầu ra: reports/tables/c1_<ds>_<split>.{csv,md}, c2_<ds>_<split>.{csv,md}, reports/figures/c2_<ds>_<split>.png.
+Khóa facts: `<ds>.c1_time.<split>.{train_sec_offline,train_sec_s2_update,speedup}`,
+`<ds>.c1_s2_vs_offline.<split>.diff_macro_f1`, `<ds>.c2_top<k>.<split>.{recall_risk,recall_arrival,diff_recall}`.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import matplotlib
+import numpy as np
+import pandas as pd
+import yaml
+
+from lab03.eval import final_tables, metrics, triage
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+KS = triage.DEFAULT_KS
+
+
+def choose_e_star(table_dev: dict, by_name: dict) -> int | None:
+    """E* ∈ {1, 5}: E có trung bình F1 dev (mô hình phục vụ sau lô cuối) qua S1, S2, S3 cao hơn; hòa thì E=5."""
+    real = final_tables.experiment_groups(by_name)
+    means = {}
+    for epochs in (1, 5):
+        vals = [table_dev[n]["macro_f1"]["mean"] for n, r in real.items()
+                if final_tables._strategy_of(r) in ("s1", "s2", "s3") and final_tables._epochs_of(r) == epochs]
+        if vals:
+            means[epochs] = float(np.mean(vals))
+    if not means:
+        return None
+    return max(means, key=lambda e: (round(means[e], 6), e))
+
+
+def _find(by_name: dict, strategy: str, epochs: int | None = None) -> str | None:
+    cands = [n for n, r in sorted(final_tables.experiment_groups(by_name).items())
+             if n != final_tables.OFFLINE20 and final_tables._strategy_of(r) == strategy
+             and (epochs is None or final_tables._epochs_of(r) == epochs)]
+    return cands[0] if cands else None
+
+
+def _device(runs) -> str:
+    seen = []
+    for r in runs:
+        meta = r.dir / "meta.yaml"
+        if meta.exists():
+            m = (yaml.safe_load(meta.read_text(encoding="utf-8")) or {}).get("machine", {})
+            seen.append(" ".join(str(m.get(k, "")) for k in ("system", "machine", "processor")).strip() or "unknown")
+        else:
+            seen.append("unknown")
+    return "; ".join(sorted(set(seen))) if seen else "unknown"
+
+
+def _seed_probs(plots: dict, name: str) -> dict[int, np.ndarray]:
+    return {s["seed"]: s["final_probs"] for s in plots[name]}
+
+
+def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict, plots: dict,
+            e_star: int | None, n_boot: int = 10_000) -> tuple[dict, dict | None]:
+    """Trả (facts, bảng để ghi). Không có S2 ở E* hoặc offline 100% thì không có C1, C2 cho dataset này."""
+    if e_star is None:
+        return {}, None
+    s2, off = _find(by_name, "s2", e_star), _find(by_name, "offline")
+    if s2 is None or off is None:
+        return {}, None
+    facts, out = {}, {"e_star": e_star, "s2": s2, "offline": off, "split": split, "dataset": dataset}
+
+    # C1: thời gian
+    off_sec = [float(r.versions.sort_values("version")["train_sec"].iloc[0]) for r in by_name[off]]
+    s2_sec = table[s2]["sec_per_update"]
+    facts[f"{dataset}.c1_time.{split}.train_sec_offline"] = {
+        "mean": round(float(np.mean(off_sec)), 4), "std": round(float(np.std(off_sec)), 4), "n_seeds": len(off_sec),
+        "runs": [r.id for r in by_name[off]]}
+    facts[f"{dataset}.c1_time.{split}.train_sec_s2_update"] = s2_sec
+    facts[f"{dataset}.c1_time.{split}.speedup"] = {
+        "mean": round(float(np.mean(off_sec)) / s2_sec["mean"], 4) if s2_sec["mean"] > 0 else None}
+    if facts[f"{dataset}.c1_time.{split}.speedup"]["mean"] is None:
+        del facts[f"{dataset}.c1_time.{split}.speedup"]
+    out["device"] = _device(by_name[off] + by_name[s2])
+
+    # C1: hiệu Macro F1
+    pa, pb = _seed_probs(plots, s2), _seed_probs(plots, off)
+    seeds = sorted(set(pa) & set(pb))
+    if seeds:
+        res = metrics.paired_bootstrap(y, [pa[s] for s in seeds], [pb[s] for s in seeds], n_boot=n_boot, seed=0)
+        facts[f"{dataset}.c1_s2_vs_offline.{split}.diff_macro_f1"] = {
+            "mean": round(res["mean"], 4), "ci_low": round(res["ci_low"], 4), "ci_high": round(res["ci_high"], 4),
+            "B": res["B"], "runs_a": [r.id for r in by_name[s2] if r.seed in seeds],
+            "runs_b": [r.id for r in by_name[off] if r.seed in seeds]}
+        out["c1_seeds"] = seeds
+
+    # C2: triage trên mô hình phục vụ sau lô cuối của S2 ở E*
+    abnormal = triage.abnormal_mask(y, dataset)
+    seeds2 = sorted(pa)
+    res2 = triage.triage_compare(abnormal, [triage.risk_score(pa[s], dataset) for s in seeds2], KS, n_boot=n_boot, seed=0)
+    for k in KS:
+        tag = f"{dataset}.c2_top{int(round(k * 100))}.{split}"
+        for key, fact in (("risk", "recall_risk"), ("arrival", "recall_arrival"), ("diff", "diff_recall")):
+            e = res2[k][key]
+            facts[f"{tag}.{fact}"] = {"mean": round(e["mean"], 4), "ci_low": round(e["ci_low"], 4),
+                                      "ci_high": round(e["ci_high"], 4), "B": res2["B"],
+                                      "runs": [r.id for r in by_name[s2] if r.seed in seeds2]}
+    out["c2"] = res2
+    out["c2_seeds"] = seeds2
+    return facts, out
+
+
+def _cell(e: dict, digits: int = 4) -> str:
+    return f"{e['mean']:.{digits}f} ± {e['std']:.{digits}f}"
+
+
+def write(reports: Path, facts: dict, out: dict | None) -> None:
+    if out is None:
+        return
+    ds, split = out["dataset"], out["split"]
+    tables, figures = reports / "tables", reports / "figures"
+    tables.mkdir(parents=True, exist_ok=True)
+    figures.mkdir(parents=True, exist_ok=True)
+    f = lambda key: facts.get(f"{ds}.{key}")  # noqa: E731
+
+    off, upd, spd = f(f"c1_time.{split}.train_sec_offline"), f(f"c1_time.{split}.train_sec_s2_update"), f(f"c1_time.{split}.speedup")
+    diff = f(f"c1_s2_vs_offline.{split}.diff_macro_f1")
+    rec = {"dataset": ds, "split": split, "E_star": out["e_star"], "s2_config": out["s2"], "offline_config": out["offline"],
+           "device": out["device"],
+           "train_sec_offline_mean": off["mean"], "train_sec_offline_std": off["std"],
+           "train_sec_s2_update_mean": upd["mean"], "train_sec_s2_update_std": upd["std"],
+           "speedup": None if spd is None else spd["mean"],
+           "diff_macro_f1": None if diff is None else diff["mean"],
+           "ci_low": None if diff is None else diff["ci_low"], "ci_high": None if diff is None else diff["ci_high"],
+           "B": None if diff is None else diff["B"]}
+    pd.DataFrame([rec]).to_csv(tables / f"c1_{ds}_{split}.csv", index=False)
+    head = ["Dataset", "Split", "E*", "Device", "Offline 100% train_sec", "S2 train_sec/update", "Speed-up",
+            "Macro F1 diff (S2 − offline)", "95% CI"]
+    row = [ds, split, str(out["e_star"]), out["device"], _cell(off), _cell(upd),
+           "–" if spd is None else f"{spd['mean']:.2f}×",
+           "–" if diff is None else f"{diff['mean']:.4f}",
+           "–" if diff is None else f"[{diff['ci_low']:.4f}, {diff['ci_high']:.4f}]"]
+    (tables / f"c1_{ds}_{split}.md").write_text(
+        "| " + " | ".join(head) + " |\n|" + "---|" * len(head) + "\n| " + " | ".join(row) + " |\n", encoding="utf-8")
+
+    records, md = [], []
+    for k in KS:
+        tag = f"c2_top{int(round(k * 100))}.{split}"
+        r, a, d = f(f"{tag}.recall_risk"), f(f"{tag}.recall_arrival"), f(f"{tag}.diff_recall")
+        records.append({"dataset": ds, "split": split, "k_percent": int(round(k * 100)), "E_star": out["e_star"],
+                        "recall_risk": r["mean"], "recall_risk_ci_low": r["ci_low"], "recall_risk_ci_high": r["ci_high"],
+                        "recall_arrival": a["mean"], "recall_arrival_ci_low": a["ci_low"], "recall_arrival_ci_high": a["ci_high"],
+                        "diff": d["mean"], "diff_ci_low": d["ci_low"], "diff_ci_high": d["ci_high"], "B": d["B"],
+                        "excludes_zero": not (d["ci_low"] <= 0 <= d["ci_high"])})
+        md.append([f"{int(round(k * 100))}%", f"{r['mean']:.4f} [{r['ci_low']:.4f}, {r['ci_high']:.4f}]",
+                   f"{a['mean']:.4f} [{a['ci_low']:.4f}, {a['ci_high']:.4f}]",
+                   f"{d['mean']:.4f} [{d['ci_low']:.4f}, {d['ci_high']:.4f}]", "yes" if d["ci_low"] > 0 else "no"])
+    pd.DataFrame(records).to_csv(tables / f"c2_{ds}_{split}.csv", index=False)
+    head = ["Top k", "Recall, risk order [95% CI]", "Recall, arrival order [95% CI]", "Difference [95% CI]", "CI above 0"]
+    (tables / f"c2_{ds}_{split}.md").write_text(
+        "| " + " | ".join(head) + " |\n|" + "---|" * len(head) + "\n" + "\n".join("| " + " | ".join(m) + " |" for m in md) + "\n",
+        encoding="utf-8")
+
+    fig, ax = plt.subplots(figsize=(5, 3.6))
+    x = np.arange(len(KS))
+    risk = [f(f"c2_top{int(round(k * 100))}.{split}.recall_risk") for k in KS]
+    arr = [f(f"c2_top{int(round(k * 100))}.{split}.recall_arrival") for k in KS]
+    for off_x, series, label in ((-0.2, risk, "risk order"), (0.2, arr, "arrival order")):
+        means = [e["mean"] for e in series]
+        err = [[e["mean"] - e["ci_low"] for e in series], [e["ci_high"] - e["mean"] for e in series]]
+        ax.bar(x + off_x, means, 0.4, yerr=err, capsize=3, label=label)
+    ax.plot(x, [k for k in KS], "k:", linewidth=1, label="random order (= k)")
+    ax.set_xticks(x, [f"{int(round(k * 100))}%" for k in KS])
+    ax.set_xlabel("top k of the queue")
+    ax.set_ylabel("recall of abnormal posts")
+    ax.set_title(f"{ds} {split}: S2 (E={out['e_star']})")
+    ax.legend(fontsize=7)
+    ax.grid(alpha=0.3, axis="y")
+    fig.tight_layout()
+    fig.savefig(figures / f"c2_{ds}_{split}.png", dpi=150)
+    plt.close(fig)

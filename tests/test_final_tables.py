@@ -57,25 +57,20 @@ def test_offline20_matches_v0_of_s1(lab):
     assert facts["virecax.offline20.dev.macro_f1"]["mean"] == pytest.approx(expect, abs=1e-4)
 
 
-def test_ablation_and_ambiguous_choice(lab):
+def test_unlock_works_with_baselines_only_and_has_no_replay_ema_rows(lab):
+    """Option 1: không có replay/EMA, không cần final_choice.yaml; mở khóa chạy với chỉ S1, S2 (và offline)."""
     paths, labels = lab
-    for size in (256, 512):
-        _add_runs(paths, labels, "virecax", "replay", {"replay_size": size, "variant": f"c{size}"})
-    report.generate(paths, n_boot=50)  # dev: chỉ cảnh báo
-    abl = pd.read_csv(paths.reports / "tables" / "ablation_virecax_dev.csv")
-    assert sorted(abl["buffer size C"]) == [256, 512]
-    main = pd.read_csv(paths.reports / "tables" / "main_virecax_dev.csv")
-    assert sum(r.startswith("Replay") for r in main["row"]) == 2
-    # mở khóa test mà chưa chọn C*: lỗi, và không ghi log mở khóa
-    with pytest.raises(SystemExit, match="final_choice"):
-        report.generate(paths, unlock_dataset="virecax", n_boot=50)
-    assert not (paths.reports / report.UNLOCK_LOG).exists()
-    (paths.reports / "final_choice.yaml").write_text(
-        yaml.safe_dump({"virecax": {"replay": ["replay_e1_c512"]}}), encoding="utf-8")
+    report.generate(paths, n_boot=50)
     report.generate(paths, unlock_dataset="virecax", n_boot=50)
     main = pd.read_csv(paths.reports / "tables" / "main_virecax_test.csv")
-    assert [r for r in main["row"] if r.startswith("Replay")] == ["Replay, E=1 (replay_e1_c512)"]
-    assert not (paths.reports / "tables" / "ablation_virecax_test.csv").exists()
+    assert list(main["row"]) == ["Offline 20% (v0)", "S1, E=1", "S2, E=1"]
+    assert not list((paths.reports / "tables").glob("ablation_*"))
+    diag = pd.read_csv(paths.reports / "tables" / "diag_virecax_test.csv")
+    assert "ece_mean" not in diag.columns and "oracle_gap_mean" in diag.columns
+    assert (paths.reports / report.UNLOCK_LOG).read_text(encoding="utf-8").count("dataset=virecax") == 1
+    # mở lại không có --reason vẫn bị từ chối
+    with pytest.raises(SystemExit, match="already unlocked"):
+        report.generate(paths, unlock_dataset="virecax", n_boot=50)
 
 
 def test_repro_table(lab):
@@ -117,14 +112,13 @@ def test_final_outputs_exclude_dummy_runs(lab, monkeypatch):
     monkeypatch.setattr(final_tables, "write_f1_figure", capture_names)
     facts = report.generate(paths, unlock_dataset="virecax", n_boot=5)
     tables = paths.reports / "tables"
-    expected = ["s1_e1", "s2_e1", "replay_e1_c512", "ema_e1_a07"]
+    expected = ["s1_e1", "s2_e1"]  # replay/EMA (dù thật) không còn trong bảng Option 1
     for split in ("dev", "test"):
         main = pd.read_csv(tables / f"main_virecax_{split}.csv")
         assert main["config"].tolist() == ["offline20", *expected]
         assert pd.isna(main.loc[0, "oscillation_mean"])
         assert figure_names["virecax", split] == expected
-    ablation = pd.read_csv(tables / "ablation_virecax_dev.csv")
-    assert set(ablation["config"]) == {"replay_e1_c512", "ema_e1_a07"}
+    assert not list(tables.glob("ablation_*"))
     assert facts["virecax.offline20.dev.macro_f1"]["runs"] == facts["virecax.s1_e1.dev.macro_f1"]["runs"]
 
 
