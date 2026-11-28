@@ -6,13 +6,13 @@ Ready to paste into Prism. §IV-A is in `paper_protocol_metrics.md`. Numbers com
 
 ## IV-B. Our Setup and Measurement Protocol
 
-**Data and stream.** We use ViReCAX (obtained from the authors) and EMSCAD, a public English job-posting set with real and fake labels. For each dataset, 20% of the training posts form the initial set and the remaining 80% form a stream of 52 batches of 128 posts. Streams are fixed per seed (0, 1, 2), so every strategy sees the same posts in the same order. The encoder is frozen: embeddings are computed once, and only the classification head is trained on the cache on CPU.
+**Data and stream.** We use ViReCAX (obtained from the authors) and EMSCAD, a public English job-posting set with real and fake labels. For each dataset, 20% of the training posts form the initial set and the remaining 80% form a stream of 52 batches of 128 posts. Streams are fixed per seed (0, 1, 2), so all strategies see the same posts in the same order. The encoder is frozen; only the head is trained, on cached embeddings.
 
 **Compared systems.** Offline 100% trains once on the whole stream. S1, S2 and S3 follow the paper (Section IV-A) with $E\in\{1,5\}$ epochs per batch. The row "offline 20%" is version 0 of the S1 runs, before any batch arrives. The review queue of the app serves S2: a candidate model trained on a batch replaces the served model only if it passes the dev check.
 
-**Pre-registration.** Before a run produces numbers, its hypothesis, baseline, metric and success rule are committed to `reports/registry.csv`. A report step refuses runs whose manifest hash differs from the current data manifest. Everything in the tables is recomputed from the stored probabilities of each version, never from training logs.
+**Pre-registration.** Before a run produces numbers, its hypothesis, baseline, metric and success rule are committed to `reports/registry.csv`. A report step refuses runs whose manifest hash differs from the current data manifest.
 
-**Test lock.** Test labels sit in a separate file that only one function opens. Without the unlock flag the code never reads it; a test enforces this. Each dataset is unlocked once. The unlock writes a line (time, commit, label hash, run ids) to `reports/test_unlock.log` before any test table is written, and a second unlock needs a recorded reason. Model selection, including the choice of $E^*$ below, uses dev only.
+**Test lock.** Test labels sit in a separate file that only one function opens. Without the unlock flag the code never reads it; a test enforces this. Each dataset is unlocked once. The unlock writes a line (time, commit, label hash, run ids) to `reports/test_unlock.log` before any test table is written, and a second unlock needs a recorded reason. Model selection, including $E^*$ below, uses dev only.
 
 **Statistics.** Results are mean $\pm$ standard deviation over three seeds. Differences between systems use a paired bootstrap with $B=10{,}000$: the same resampled posts are used for both systems and all seeds, and we report the 95% percentile interval. An interval that contains 0 is reported as "no evidence of a difference".
 
