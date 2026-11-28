@@ -1,7 +1,7 @@
-"""Các chiến lược online learning: S1, S2, S3 (L-M2), replay (L-X1), ema (L-X2).
+"""Các chiến lược online learning: offline, S1, S2, S3 (L-M2).
 
 Mỗi chiến lược là một hàm đăng ký bằng `@register("<tên>")`, cùng chữ ký `StrategyFn`.
-Mỗi người code trong file riêng (s1_s3.py, replay.py, ema.py) nên không đụng nhau.
+Mỗi chiến lược nằm trong file riêng (offline.py, s1_s3.py) nên không đụng nhau.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def run_strategy(name: str, learner: Learner, stream: Stream, splits: Splits,
       (test chỉ có văn bản, không có nhãn).
     - Không đọc nhãn test.
     """
-    from lab03.strategies import ema, offline, replay, s1_s3  # noqa: F401  (đăng ký khi import)
+    from lab03.strategies import offline, s1_s3  # noqa: F401  (đăng ký khi import)
 
     if name not in REGISTRY:
         raise KeyError(f"Unknown strategy {name!r}; available: {sorted(REGISTRY)}")

@@ -2,11 +2,9 @@
 # run_id = <dataset>-<strategy>-s<seed>-<hash các khóa dưới đây>
 dataset: virecax          # virecax | emscad
 learner: dummy            # dummy | distilbert-cnn | visobert-lstm
-strategy: s1              # s1 | s2 | s3 | replay | ema
+strategy: s1              # offline | s1 | s2 | s3
 init_frac: 0.2
 batch_size: 128           # cỡ lô luồng, cố định (config.yaml:45 của code gốc); số lô = floor(n/128)
 init_epochs: null
 batch_epochs: null
 s3_merge_every: null      # M của S3
-# replay_size: null       # L-X1
-# ema_decay: null         # L-X2
