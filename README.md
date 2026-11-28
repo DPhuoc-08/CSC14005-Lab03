@@ -240,10 +240,9 @@ docs/code_walkthrough.md
 
 ## Data preparation and embedding cache
 
+Prepare the splits as described in the **Data** section above (ViReCAX: `python -m lab03.data.virecax --raw-dir <authorized copy>`; EMSCAD: `python -m lab03.data.emscad --raw-path data/raw_emscad/fake_job_postings.csv`), then build the streams and the embedding cache:
+
 ```bash
-# ViReCAX: put the authors' original train.csv, dev.csv, test.csv in a private directory.
-python -m lab03.data.virecax --raw-dir /path/to/authorized-original-splits
-python -m lab03.data.emscad  --raw-path data/raw_emscad/fake_job_postings.csv
 # 20% initial set + 52 batches of 128, seeds 0, 1, 2 (writes streams/<ds>_seed<k>.json):
 python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
 python -m lab03.data.stream --dataset emscad  --batch-size 128 --seeds 0 1 2
@@ -265,9 +264,7 @@ One YAML per experiment in `configs/`, committed before the run (see `configs/ex
 | Name pattern | Strategy | Feeds |
 |---|---|---|
 | `offline` | offline 100% | main table |
-| `s1_e{1,5}`, `s2_e{1,5}`, `s3_e{1,5}` | S1, S2, S3 with E epochs per batch | main table, Table 16 reproduction |
-| `replay_e{1,5}_c<C>` | S2 with a replay buffer of C examples | main table, ablation |
-| `ema_e{1,5}_a<alpha>` | EMA of weights as the serving model | main table, ablation |
+| `s1_e{1,5}`, `s2_e{1,5}`, `s3_e{1,5}` | S1, S2, S3 with E epochs per batch | main table, Table 16 reproduction, claims C1 and C2 (S2 at E*) |
 
 The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests only. The "Offline 20%" row of the main table is version 0 of the S1 runs and needs no separate run.
 
@@ -285,21 +282,34 @@ python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --vide
 
 | Report item | Command | Output |
 |---|---|---|
-| Main table (offline 20%, offline 100%, S1-S3 x E, replay, EMA) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
+| Main table (offline 20%, offline 100%, S1-S3 x E) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
 | Paired-bootstrap differences | same command; pairs from `reports/comparisons.yaml` | `reports/tables/<ds>_<split>_comparisons.{csv,md}` |
-| Ablation (buffer size C, alpha), dev only | same command | `reports/tables/ablation_<ds>_dev.{csv,md}` |
-| Oracle gap and ECE | same command | `reports/tables/diag_<ds>_<split>.{csv,md}` |
+| Oracle gap | same command | `reports/tables/diag_<ds>_<split>.{csv,md}` |
 | Table 16 reproduction | same command after the ViReCAX unlock; paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.{csv,md}` |
 | F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
+| Claim C1: update time and Macro F1, S2 at E* vs offline 100% | same command (E* chosen on dev; needs the S2 and offline 100% runs) | `reports/tables/c1_<ds>_<split>.{csv,md}` |
+| Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
+| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` | reported as `not measured` until the app runs |
 | Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
 
-The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #14, #15, #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
+The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
 
 The test labels of each dataset may be unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
 
 ### Seeds, hardware, run time
 
 Seeds 0, 1, 2 for every configuration. *TODO: hardware (GPU model, CPU, RAM) and wall-clock time per configuration, taken from `runs/*/meta.yaml` after the final runs.*
+
+## Run the app
+
+*TODO(#68, #67, #69): the launch command, the serving configuration (strategy, E) and the RAM and startup figures are filled in when the app is merged and measured. Do not copy numbers here before then.* The section will state:
+
+- **Command:** the launcher of #68 (one command from the repository root, after the Setup and cache steps above).
+- **Serving configuration:** S2 with the E chosen on dev (`_meta.e_star` in `reports/facts.yaml`).
+- **Requirements:** RAM and startup time as measured in #69 (`docs/app_e2e_test.md`, status `not measured` until then).
+- **Local only:** the app runs on the user's machine; nothing is uploaded.
+- **Data:** ViReCAX works only with a copy obtained from the authors. The public demo uses synthetic posts in the app's schema; EMSCAD only if the UI and backend support its labels and format.
+- **Test labels:** the app never reads `test_labels.parquet`.
 
 ## Team
 
