@@ -123,7 +123,7 @@ class FakeAppService:
         f1 = CANDIDATE_F1[self._attempts % len(CANDIDATE_F1)]
         self._attempts += 1
         train_sec = round(0.5 + 0.01 * n, 2)
-        accepted = f1 >= served.f1_dev
+        accepted = f1 > served.f1_dev
         version = self._versions[-1].version + 1
         self._pending.clear()
         if accepted:
@@ -131,8 +131,8 @@ class FakeAppService:
                               for v in self._versions]
         self._versions.append(VersionInfo(version, accepted, accepted, f1, train_sec, n))
         serving = version if accepted else served.version
-        reason = ("dev check passed: candidate F1 %.2f >= served F1 %.2f" if accepted
-                  else "dev check failed: candidate F1 %.2f < served F1 %.2f") % (f1, served.f1_dev)
+        reason = ("dev check passed: candidate F1 %.2f > served F1 %.2f" if accepted
+                  else "dev check failed: candidate F1 %.2f is not above served F1 %.2f") % (f1, served.f1_dev)
         return UpdateResult("accepted" if accepted else "rejected", serving, version, n, f1, served.f1_dev,
                             train_sec, reason)
 

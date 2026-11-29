@@ -153,10 +153,23 @@ def test_rejected_candidate_keeps_served_version_and_is_listed(make):
     assert [r.status for r in statuses] == ["accepted", "accepted", "rejected"]
     rejected = statuses[2]
     assert rejected.served_version == 2 and rejected.candidate_version == 3
-    assert rejected.f1_dev_candidate < rejected.f1_dev_served_before
+    assert rejected.f1_dev_candidate <= rejected.f1_dev_served_before
     vs = s.versions()
     assert [(v.version, v.accepted, v.served) for v in vs] == [(0, True, False), (1, True, False), (2, True, True), (3, False, False)]
     assert all(v.n_labels_used == 1 for v in vs[1:]) and vs[0].n_labels_used == 0
+
+
+def test_equal_dev_f1_is_rejected(make, monkeypatch):
+    """Nhận chỉ khi F1 dev tăng nghiêm ngặt (như S2, plan mục 1): bằng nhau thì từ chối. Chỉ áp dụng cho bản giả,
+    vì F1 của ứng viên là dựng sẵn; backend thật kiểm điều này bằng fixture của nó."""
+    from lab03.app import fake
+    monkeypatch.setattr(fake, "CANDIDATE_F1", (V0_F1_DEV,))
+    s = make(threshold=1)
+    ids = _fill(s, 1)
+    s.label(ids[0], "WARNING")
+    r = s.maybe_update()
+    assert (r.status, r.served_version, r.f1_dev_candidate, r.f1_dev_served_before) == ("rejected", 0, V0_F1_DEV, V0_F1_DEV)
+    assert [(v.version, v.accepted, v.served) for v in s.versions()] == [(0, True, True), (1, False, False)]
 
 
 # ---------------------------------------------------------------- phiên bản

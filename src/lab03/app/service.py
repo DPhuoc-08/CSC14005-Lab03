@@ -21,7 +21,8 @@ Quy ước hành vi (contract test ở tests/test_app_service.py kiểm từng �
   xác nhận lại cùng nhãn → `unchanged`, không vào lại `pending`; đổi nhãn → `replaced`, tin vào lại `pending`.
 - `maybe_update()`: `pending < threshold` (mặc định 128) → `skipped`, không đổi phiên bản.
   Đủ nhãn → huấn luyện một ứng viên với đúng các nhãn đang chờ, rồi so với phiên bản đang phục vụ trên dev:
-  chấp nhận nếu F1 dev của ứng viên ≥ F1 dev đang phục vụ (`accepted`), ngược lại `rejected` (phiên bản
+  chấp nhận chỉ khi F1 dev của ứng viên LỚN HƠN NGHIÊM NGẶT F1 dev đang phục vụ (`accepted`; bằng nhau thì
+  `rejected`, như S2 trong `strategies/s1_s3.py`), ngược lại `rejected` (phiên bản
   đang phục vụ giữ nguyên). Cả hai trường hợp đều dùng hết `pending` (như một lô S2) và ghi một dòng vào
   `versions()`.
 - `versions()`: mọi phiên bản theo thứ tự tăng dần, gồm v0, ứng viên bị từ chối (`accepted=False`) và

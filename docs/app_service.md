@@ -20,7 +20,7 @@ Labels: `CLEAN`, `WARNING`, `SEEDING`. Risk = P(WARNING) + P(SEEDING). Default u
 | Same post confirmed twice with the same label | `status = "unchanged"`; `pending` does not change |
 | Same post confirmed again with another label | `status = "replaced"`; the last label wins; one label per post, so `pending` counts distinct posts |
 | 127 pending labels | `maybe_update()` returns `skipped`; the 128th label makes `ready_for_update` true |
-| Candidate fails the dev check (F1 below the served one) | `status = "rejected"`; the served version is unchanged; the candidate is listed with `accepted = false`; the pending labels count as used |
+| Candidate fails the dev check (candidate F1 not strictly above the served F1; equal counts as rejected, like S2) | `status = "rejected"`; the served version is unchanged; the candidate is listed with `accepted = false`; the pending labels count as used |
 | Rollback | only to an accepted version; the next candidate is compared with the restored version; version numbers keep increasing |
 | Same `post_id` with different text in `score` | `DuplicatePostError`, nothing is added |
 | Temporary failure of the service | `ServiceUnavailableError`; state unchanged, the call can be repeated |
@@ -92,7 +92,7 @@ Error codes (stable strings for the UI): `unknown_post`, `invalid_label`, `dupli
   "f1_dev_candidate": 0.64,
   "f1_dev_served_before": 0.6,
   "train_sec": 0.52,
-  "reason": "dev check passed: candidate F1 0.64 >= served F1 0.60"
+  "reason": "dev check passed: candidate F1 0.64 > served F1 0.60"
 }
 ```
 
