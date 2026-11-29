@@ -1,7 +1,7 @@
 # End-to-end test script and measurement status for the app (issue #69, L-O5)
 
 Owner: Hiệp. Rules: the app never reads test labels; every number below records commit, device and data split.
-Registered before any number: rows `C1` and `C2` of `reports/registry.csv` (margin and control confirmed by DPhuoc-08 on #62, 2026-11-29). The C2 control is the simulated arrival order (row order of the split); it is not true arrival order. C3 is registered (#69 step 4) before the first measurement.
+Registered before any number: rows `C1` and `C2` of `reports/registry.csv` (margin and control confirmed by DPhuoc-08 on #62, 2026-11-29). The C2 control is the simulated arrival order (row order of the split); it is not true arrival order. C3 must be registered (#69 step 4) in the registry before its first measurement; it is not registered yet.
 
 ## 1. Flow to test (needs #67 backend and #68 UI)
 

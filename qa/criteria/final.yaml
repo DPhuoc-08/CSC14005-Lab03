@@ -1,5 +1,6 @@
-# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, video, zip), v1.1, ĐÃ ĐÓNG BĂNG T6 20/11/2026 (SHA256SUMS). Muốn đổi: issue `change`, Phước duyệt, ra phiên bản mới.
-# Rubric của đề chỉ có 3 dòng điểm (Lab03.md l.192) và bonus (l.194-198). Cách chia thành tiêu chí con và số điểm
+# R-SP: chấm sản phẩm cuối (báo cáo PDF, repo, README, app, video, zip), v2.0 cho OPTION 1, ĐÃ ĐÓNG BĂNG T7 28/11/2026 (SHA256SUMS). Muốn đổi: issue `change`, Phước duyệt, ra phiên bản mới.
+# v1.1 (Option 2) đóng băng T6 20/11 và bị thay khi nhóm chuyển sang Option 1 (T7 28/11, #13–#15 đóng). Phước duyệt và đóng băng lại T7 28/11 (#32, PR #71).
+# Rubric của đề chỉ có 3 dòng điểm (Lab03.md l.192). Bonus (l.194-198) chỉ dành cho cải tiến mô hình nên v2 không còn mục Bonus. Cách chia thành tiêu chí con và số điểm
 # của từng tiêu chí con là DIỄN GIẢI NỘI BỘ của nhóm, không phải thang của trợ giảng. Mỗi tiêu chí con trích về mã Y
 # (Lab/Lab03/work/requirements.md). Điểm mô phỏng chỉ để tìm chỗ thiếu, không phải điểm thật.
 #
@@ -9,18 +10,20 @@
 #
 documents:
   REPORT: ../drafts/<YYYY-MM-DD>.pdf            # PDF xuất từ Prism; người điều phối thay ngày
+  APP_SPEC: reports/proposals/app.md            # đặc tả app và khẳng định C1–C3 (#62)
   README: README.md
   WALK: docs/code_walkthrough.md
   FACTS: reports/facts.yaml
   REGISTRY: reports/registry.csv
   UNLOCK: reports/test_unlock.log
-  MECH: ../qa-private/out/mech-<YYYY-MM-DD>.json  # output của scripts/check_submission.py và lab03.eval.check_numbers
+  MECH: ../qa-private/out/mech-<YYYY-MM-DD>.json  # output của scripts/check_submission.py và lab03.eval.check_numbers; mục readme_repro, app_smoke, links, submission do Phước ghi tay
   VIDEO_NOTES: ../qa-private/video-<YYYY-MM-DD>.md # mốc phút của video do người dựng ghi (L-R4); người chấm không xem video
 #
 # check_by: script = lấy từ MECH (trích dòng MECH làm evidence) · reviewer = người chấm đọc và trích ·
 #           user = chỉ người có quyền truy cập kiểm được (Phước, ẩn danh trình duyệt) → UNVERIFIED kèm lý do nếu MECH không có.
 
-meta: {doc: R-SP, version: 1.1, drafted: 2026-11-18, revised: 2026-11-19, status: frozen, approved_by_user: DPhuoc-08, frozen: 2026-11-20}
+meta: {doc: R-SP, version: 2.0, drafted: 2026-11-18, revised: 2026-11-28, status: frozen, approved_by_user: DPhuoc-08, frozen: 2026-11-28,
+       changes: 'v2.0: Option 2 → Option 1. Thêm G-13 (app chạy được). Viết lại R3.1–R3.8 theo Lab03 l.108–122, l.155. Bỏ B.1–B.3. R1.7 bỏ nguồn Y41. Thêm APP_SPEC. R1, R2 và G-01…G-12 giữ nội dung. v2.0 sau chạy thử Sonnet T7 28/11 (qa-private/final-v2-trial-2026-11-28-sonnet.json), chỉ sửa câu chữ: G-02 định nghĩa offline 100% và bảng TODO; G-07 tách phần đọc README khỏi MECH; G-11 khi chưa có UNLOCK; R2.2 định nghĩa module và liệt kê 5 ý; R3.5 mục trống là missing.'}
 
 gates:
 - {id: G-01, check_by: user, source: "Y53 (l.182), Y51",
@@ -28,7 +31,7 @@ gates:
    pass_if: "MECH có mục `links` ghi kết quả mở ở cửa sổ ẩn danh, trong vòng 24 giờ trước lượt chấm, cho: repo GitHub (public), link EMSCAD, thư mục Drive ViReCAX (bằng tài khoản được chia sẻ). Thiếu một link thì FAIL."}
 - {id: G-02, check_by: reviewer, source: "Y60 (l.207), Y31",
    requirement: "Có đánh giá trên dataset mới",
-   pass_if: "REPORT có bảng kết quả trên EMSCAD với Macro F1 của ít nhất offline 100% và S1–S3."}
+   pass_if: "REPORT có bảng kết quả trên EMSCAD với Macro F1 của ít nhất offline 100% (huấn luyện từ đầu trên toàn bộ train: tập khởi tạo cộng 52 lô) và S1–S3. Bảng chỉ có khung hoặc TODO thì FAIL."}
 - {id: G-03, check_by: script, source: "Y50 (l.161-178)",
    requirement: "Đủ 8 mục IEEE",
    pass_if: "MECH `sections` tìm thấy đủ tiêu đề: Abstract, Introduction, Related Work, Proposed (Model/Method), Experimental Setup, Results and Discussion, Conclusion, References. Không có MECH, hoặc MECH không có mục `sections`, thì UNVERIFIED; người chấm không đọc REPORT để thay script."}
@@ -43,7 +46,7 @@ gates:
    pass_if: "MECH `zip.contents` có thư mục code (có README.md và src/), file PDF báo cáo, và file chứa link GitHub + link video; không có file dữ liệu (*.csv ngoài reports/registry.csv, *.parquet, cache/*.npy)."}
 - {id: G-07, check_by: script, source: "Y47 (l.151)",
    requirement: "README có hướng dẫn cài và chạy",
-   pass_if: "README có mục cài đặt (lệnh tạo môi trường và cài requirements), mục lấy dữ liệu, và ít nhất một lệnh sinh lại một bảng của báo cáo; MECH `readme_repro` ghi một người khác nhóm viết đã chạy lệnh đó và ra đúng bảng (L-R3)."}
+   pass_if: "README có mục cài đặt (lệnh tạo môi trường và cài requirements), mục lấy dữ liệu, và ít nhất một lệnh sinh lại một bảng của báo cáo; MECH `readme_repro` ghi một người khác nhóm viết đã chạy lệnh đó và ra đúng bảng (L-R3). Phần README kiểm bằng cách đọc README. README thiếu một trong ba mục (kể cả mục chỉ có TODO) thì FAIL; README đủ nhưng MECH không có `readme_repro` thì UNVERIFIED."}
 - {id: G-08, check_by: script, source: "Y61; diễn giải nội bộ (luật facts.yaml của PLAN)",
    requirement: "Mọi số trong báo cáo có nguồn",
    pass_if: "MECH `numbers.unsourced` rỗng: mọi số thập phân trong REPORT (trừ năm, số trang, số mục, số trong References) khớp FACTS sau làm tròn, hoặc có trong `facts_manual` kèm nguồn (ví dụ số của paper, ghi trang)."}
@@ -58,7 +61,10 @@ gates:
    pass_if: "MECH `submission` ghi tên người nộp (một người) và có ảnh biên nhận Moodle trước 23:59 T6 11/12."}
 - {id: G-11, check_by: script, source: "C4 của PLAN; diễn giải nội bộ",
    requirement: "Test ViReCAX mở đúng một lần",
-   pass_if: "UNLOCK có đúng một dòng `dataset=virecax` (hoặc dòng thứ hai có `reason=` do Phước ghi), thời điểm sau mốc mở khóa, và mọi run_id có trong FACTS phần test đều có trong dòng đó."}
+   pass_if: "UNLOCK có đúng một dòng `dataset=virecax` (hoặc dòng thứ hai có `reason=` do Phước ghi), thời điểm sau mốc mở khóa, và mọi run_id có trong FACTS phần test đều có trong dòng đó. Chưa có file UNLOCK: UNVERIFIED nếu FACTS chưa có số test nào, FAIL nếu FACTS hoặc REPORT đã có số test của ViReCAX."}
+- {id: G-13, check_by: script, source: "Y65 (l.116), Y69 (l.110)",
+   requirement: "App chạy được với mô hình thật",
+   pass_if: "MECH `app_smoke` ghi: một thành viên không viết code app đã khởi chạy app theo mục Run the app của README trên máy sạch (L-R3), chấm một tin và thấy xác suất của mọi lớp, gán một nhãn và thấy hàng đợi cập nhật; kèm commit và thiết bị. Mô hình phục vụ là DistilBERT-CNN học trên dữ liệu thật, không phải bản giả. MECH không có mục `app_smoke` thì UNVERIFIED."}
 
 criteria:
 # ------------------------------------------------------------ R1 · Research Paper Understanding (40)
@@ -92,7 +98,7 @@ criteria:
    full: "Có đủ 8 ý: (a) nguồn và kích thước ViReCAX (8 437 / 1 205 / 2 412); (b) tiền xử lý; (c) giao thức 20/80; (d) lô 128; (e) M = 4; (f) epoch 1 và 5; (g) lr paper ghi 0.01 đối chiếu code 1e-3; (h) phần cứng RTX A6000.",
    partial: "Thiếu đúng một ý.",
    missing: "Thiếu từ hai ý trở lên."}
-- {id: R1.7, points: 7, check_by: reviewer, source: "Y17, Y41",
+- {id: R1.7, points: 7, check_by: reviewer, source: "Y17",
    evidence_at: "REPORT §V-E",
    full: "Tóm tắt kết quả chính của paper (Bảng 12, 16, 17), điểm mạnh, hạn chế, câu hỏi mở; mỗi phản biện có số hoặc vị trí code/log (ví dụ Bảng 17 trùng Bảng 16 và log Task 2; chọn epoch theo test; 1 seed), không có phản biện nào thiếu bằng chứng.",
    partial: "Có phản biện nhưng ≥ 1 phản biện không có bằng chứng.",
@@ -105,7 +111,7 @@ criteria:
    missing: "Không có bảng lệch."}
 - {id: R2.2, points: 5, check_by: reviewer, source: "Y01, Y21, Y22, Y23, Y24, Y25",
    evidence_at: "WALK; REPORT §III-D",
-   full: "WALK có mục cho mọi module trong src/lab03/ và đủ 5 ý của l.77-85 (luồng chạy; nạp dữ liệu và định dạng; kiến trúc và vai trò tham số; huấn luyện/suy luận; cách sinh đầu ra trung gian và dự đoán).",
+   full: "WALK có mục cho mọi module trong src/lab03/ (module = một file .py, trừ __init__.py; mục tổng quan như Overall flow không tính là module) và đủ 5 ý sau, lấy từ Lab03 l.77-85: luồng chạy; nạp dữ liệu và định dạng; kiến trúc và vai trò tham số; huấn luyện/suy luận; cách sinh đầu ra trung gian và dự đoán.",
    partial: "Thiếu 1–2 ý hoặc 1 module.",
    missing: "Thiếu ≥ 3 ý hoặc ≥ 2 module. Một tiêu đề module trong WALK mà thân rỗng (chưa có câu nào) tính là thiếu module đó."}
 - {id: R2.3, points: 4, check_by: reviewer, source: "Y04, Y26, Y27, Y28",
@@ -128,59 +134,46 @@ criteria:
    full: "Có đủ 5 ý: (a) phiên bản Python và thư viện; (b) siêu tham số; (c) seed {0,1,2}; (d) phần cứng (GPU cho cache, CPU cho chạy); (e) lệnh chạy cho từng bảng.",
    partial: "Thiếu đúng một ý.",
    missing: "Thiếu từ hai ý trở lên."}
-# ------------------------------------------------------------ R3 · Experimental Analysis and Discussion (40)
-- {id: R3.1, points: 5, check_by: reviewer, source: "Y37",
-   evidence_at: "REPORT §III-C",
-   full: "Hạn chế dẫn tới cải tiến được nêu kèm bằng chứng có vị trí (đường F1 theo phiên bản, số đo dao động, code gốc).",
-   partial: "Có hạn chế nhưng không có số.",
-   missing: "Không có."}
-- {id: R3.2, points: 5, check_by: reviewer, source: "Y38",
-   evidence_at: "REPORT §III-C",
-   full: "Giả thuyết và lý do cho từng cải tiến, có trích nguồn gốc phương pháp và dự đoán hướng; nói rõ đăng ký trước khi chạy.",
-   partial: "Có giả thuyết nhưng thiếu dự đoán hoặc thiếu nguồn.",
-   missing: "Không có."}
-- {id: R3.3, points: 4, check_by: reviewer, source: "Y39, Y43",
-   evidence_at: "REPORT §III-C, §I (đóng góp)",
-   full: "Giả mã cải tiến đặt cạnh bản gốc; danh sách đóng góp của nhóm tách khỏi phần dùng lại.",
-   partial: "Thiếu một trong hai.",
-   missing: "Không có."}
-- {id: R3.4, points: 8, check_by: reviewer, source: "Y40",
-   evidence_at: "REPORT §V-C",
-   full: "Cùng luồng, seed, cache cho mọi phương án; nền chọn trước theo dev; bảng có mean ± std qua 3 seed và KTC 95% paired bootstrap của hiệu số; hình đường F1 theo phiên bản; ablation; chi phí (giây/lần cập nhật).",
-   partial: "Thiếu KTC hoặc thiếu ablation.",
-   missing: "Chỉ có một seed hoặc không cùng điều kiện."}
-- {id: R3.5, points: 8, check_by: reviewer, source: "Y41, Y44",
-   evidence_at: "REPORT §V-C",
-   full: "Kết luận từng cải tiến là giúp / không có bằng chứng / làm xấu, đúng với KTC; giải thích nguyên nhân có số (ví dụ dao động, ECE, đường F1); không có câu 'tốt hơn' khi KTC chứa 0.",
-   partial: "Kết luận đúng KTC nhưng giải thích không có số.",
-   missing: "Có câu kết luận trái KTC, hoặc không phân tích."}
+# ------------------------------------------------------------ R3 · Experimental Analysis and Discussion (40), Option 1
+# Mục báo cáo theo #23: §I-A bài toán và người dùng, §I-C đóng góp, §II-B giải pháp hiện có, §III-C app,
+# §IV-B cách đo C1–C3, §V-C đánh giá app, §V-D phân tích lỗi, §V-F thảo luận và hạn chế.
+- {id: R3.1, points: 4, check_by: reviewer, source: "Y63 (l.112)",
+   evidence_at: "REPORT §I-A; APP_SPEC",
+   full: "Có đủ 3 ý: (a) bài toán cụ thể; (b) người dùng dự kiến (ví dụ người kiểm duyệt tin của một trang tuyển dụng); (c) vì sao giải quyết bài toán này hữu ích trong thực tế, kèm một số liệu hoặc một nguồn (ví dụ tỉ lệ tin WARNING/SEEDING trong dữ liệu, hay nguồn về tin tuyển dụng lừa đảo).",
+   partial: "Thiếu đúng một ý, hoặc ý (c) không có số liệu hay nguồn.",
+   missing: "Thiếu từ hai ý trở lên."}
+- {id: R3.2, points: 5, check_by: reviewer, source: "Y64 (l.114)",
+   evidence_at: "REPORT §II-B",
+   full: "Mô tả ≥ 2 giải pháp hoặc quy trình hiện có (ví dụ kiến trúc online của chính paper; quy trình kiểm duyệt hay báo cáo tin của một nền tảng). Mỗi giải pháp có ≥ 1 hạn chế cụ thể kèm nguồn kiểm được (trang paper, file:dòng của repo gốc, hoặc tài liệu công khai có ngày truy cập). Có chỉ ra app xử lý hạn chế nào.",
+   partial: "Chỉ có 1 giải pháp, hoặc có ≥ 1 hạn chế không có nguồn.",
+   missing: "Không có giải pháp hiện có nào, hoặc không nêu hạn chế."}
+- {id: R3.3, points: 5, check_by: reviewer, source: "Y65 (l.116), Y69 (l.110), Y43 (l.143)",
+   evidence_at: "REPORT §III-C, §I-C; WALK",
+   full: "Có đủ 3 ý: (a) app nhận đầu vào thực tế (các trường của tin, ghép bằng cùng hàm ghép trường với lúc huấn luyện), chạy chính mô hình DistilBERT-CNN của nhóm, và hiện đầu ra thật; (b) ≥ 1 chức năng vượt việc chỉ gọi mô hình (ví dụ hàng đợi xếp theo rủi ro, nhận nhãn, cập nhật online theo S2 có nhận/từ chối phiên bản, quay lại phiên bản), mô tả bằng sơ đồ hoặc giả mã; (c) danh sách đóng góp của nhóm tách khỏi phần dùng lại (code gốc, trọng số HF, thư viện giao diện).",
+   partial: "Thiếu đúng một ý.",
+   missing: "Thiếu từ hai ý trở lên, hoặc app chỉ là giao diện gọi mô hình."}
+- {id: R3.4, points: 10, check_by: reviewer, source: "Y66 (l.118), Y67 (l.120)",
+   evidence_at: "REPORT §IV-B, §V-C; APP_SPEC; REGISTRY; FACTS",
+   full: "Mỗi khẳng định cải thiện (C1–C3) có: đối chứng là một giải pháp hiện có ở §II-B; độ đo; cách đo; thiết bị. C1 và C2 có số trên test qua 3 seed, kèm KTC 95% bootstrap. C3 có số đo trên app đang chạy, kèm commit và thiết bị. Dòng REGISTRY của mỗi khẳng định có trước commit đầu tiên chứa số đo của khẳng định đó (`git log`).",
+   partial: "Mọi khẳng định có số đo, nhưng thiếu một trong ba: KTC của C1/C2; dòng REGISTRY có trước; số C3 đo trên app thật.",
+   missing: "Có khẳng định cải thiện không có số đo nào, hoặc C1/C2 chỉ có số trên dev."}
+- {id: R3.5, points: 6, check_by: reviewer, source: "Y67 (l.120), Y61 (l.209)",
+   evidence_at: "REPORT §V-C, §VI",
+   full: "Mỗi khẳng định có kết luận đúng với bằng chứng: đạt luật đã đăng ký / không có bằng chứng khác biệt / không đạt. Có giải thích nguyên nhân bằng số (ví dụ thời gian mỗi lần cập nhật, số phiên bản S2 nhận, đường recall theo % hàng đợi). Không có câu 'better/faster/improves' khi KTC chứa 0 hoặc khi chưa đo.",
+   partial: "Kết luận đúng bằng chứng nhưng giải thích không có số.",
+   missing: "Có kết luận trái bằng chứng, hoặc một khẳng định chưa đo vẫn được viết là cải thiện, hoặc §V-C chưa có kết luận nào cho C1–C3 (mục trống hay chỉ có TODO)."}
 - {id: R3.6, points: 5, check_by: reviewer, source: "Y29, Y61",
    evidence_at: "REPORT §V-D",
    full: "Ma trận nhầm lẫn của mô hình chính trên cả hai dataset, phân tích lỗi có số đếm theo loại, 3–5 ví dụ đã che thông tin cá nhân.",
    partial: "Có ma trận nhưng không có ví dụ hoặc không có số đếm.",
    missing: "Không có."}
-- {id: R3.7, points: 3, check_by: reviewer, source: "Y42",
+- {id: R3.7, points: 3, check_by: reviewer, source: "Y68 (l.122), Y42",
    evidence_at: "REPORT §V-F",
-   full: "Đánh đổi (chi phí, dùng dev), điểm yếu còn lại, ≥ 2 thí nghiệm tiếp theo cụ thể.",
-   partial: "Thiếu thí nghiệm tiếp theo cụ thể.",
-   missing: "Không có."}
-- {id: R3.8, points: 2, check_by: reviewer, source: "Y35, Y48",
+   full: "Có đủ 4 ý: (a) mức hữu ích thực tế; (b) hạn chế; (c) ≥ 2 điều kiện cụ thể app có thể hỏng (ví dụ văn bản tự do ngoài phân phối, nhãn sai của người kiểm duyệt, dev không còn đại diện, máy yếu); (d) ≥ 2 việc tiếp theo cụ thể (ví dụ nghiên cứu người dùng C4).",
+   partial: "Thiếu đúng một ý.",
+   missing: "Thiếu từ hai ý trở lên."}
+- {id: R3.8, points: 2, check_by: reviewer, source: "Y69, Y48 (l.155)",
    evidence_at: "VIDEO_NOTES",
-   full: "VIDEO_NOTES có mốc phút cho đủ 4 ý của l.157 (trình bày cải tiến, demo cài đặt, so kết quả, giải thích) và mỗi thành viên có đoạn của mình.",
+   full: "VIDEO_NOTES có mốc phút cho đủ 3 ý của l.155 (demo app đang chạy, các chức năng, cải thiện so với giải pháp hiện có), và mỗi thành viên có đoạn của mình.",
    partial: "Thiếu một ý hoặc một thành viên.",
    missing: "VIDEO_NOTES có nhưng thiếu từ hai ý trở lên, hoặc thiếu từ hai thành viên trở lên. Chưa có file VIDEO_NOTES thì UNVERIFIED (luật 4 của grade.md), không phải MISSING."}
-# ------------------------------------------------------------ Bonus (+10)
-- {id: B.1, check_by: reviewer, source: "Y58 (l.198)", gate_for_bonus: true,
-   evidence_at: "REPORT §III-C",
-   requirement: "Cải tiến không chỉ là đổi tham số (điều kiện để có bonus)",
-   pass_if: "REPORT mô tả mỗi cải tiến là một cơ chế mới trong quy trình học, không chỉ đổi giá trị một tham số có sẵn (lr, epoch, batch, M, max length), như YT-04. Verdict là PASS, FAIL hoặc UNVERIFIED, không có điểm. B.1 không PASS thì B.2 và B.3 ghi 0 điểm, nhưng vẫn ghi verdict để biết chỗ thiếu."}
-- {id: B.2, points: 6, check_by: reviewer, source: "Y57 (l.196)",
-   evidence_at: "REPORT §V-C; FACTS",
-   full: "Ít nhất một cải tiến có cận dưới KTC 95% của hiệu Macro F1 (so với nền đăng ký) > 0 trên cả hai dataset.",
-   partial: "Cận dưới > 0 trên một dataset.",
-   missing: "KTC chứa 0 trên cả hai dataset."}
-- {id: B.3, points: 4, check_by: reviewer, source: "Y57 (l.196), Y40",
-   evidence_at: "REPORT §V-C; REGISTRY",
-   full: "So sánh công bằng: cùng điều kiện, đăng ký trước (REGISTRY sớm hơn runs), chi phí được báo.",
-   partial: "Thiếu báo chi phí.",
-   missing: "Không đăng ký trước hoặc khác điều kiện."}
