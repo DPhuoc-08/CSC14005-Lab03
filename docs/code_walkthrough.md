@@ -135,3 +135,27 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 **`facts.yaml` schema.** `_meta: {generated_at, commit, unlocked}`; `<ds>.<config>.<split>.<metric>: {mean, std, n_seeds, runs}`; `<ds>.<A>_vs_<B>.<split>.diff_macro_f1: {mean, ci_low, ci_high, B, runs_a, runs_b}`. It is generated, never edited by hand. Numbers from outside `runs/` go to `reports/facts_manual.yaml`, each with a `source`.
 
 **`eval/check_numbers.py`.** Extracts text with `pypdf`, finds every decimal number, and compares it with the values in `facts.yaml` and `facts_manual.yaml`: a number matches, sign included, if it equals `round(value*100, 2)`, `round(value, 4)` or `round(value, 2)` (so `0.0123` does not match `-0.0123`). Everything else goes to `unsourced` in the JSON output (exit code 1). Section/figure/table numbers, DOIs and version strings are ignored.
+
+**Triage claim C2: `eval/triage.py`** (Hiệp, #69). The review queue is read from the top; the claim is that reading by predicted risk finds abnormal posts earlier than reading in arrival order. The risk score is P(WARNING)+P(SEEDING) on ViReCAX and P(FAKE) on EMSCAD (`ABNORMAL_CLASSES`). `recall_at_k` sorts by descending score (ties keep arrival order) and counts abnormal posts in the first `ceil(k·n)` rows; `arrival_recall_at_k` does the same on the file order, which is only a proxy because the data has no timestamps. `triage_compare` returns both recalls and their difference at k = 10/20/30% with a 95% paired-bootstrap interval: each resample of indices is shared by the risk order (all seeds) and the arrival order (indices sorted ascending to keep arrival order), and the statistic is the mean over seeds. The module reads no files and never opens test labels; `report.generate` passes the labels only after the unlock.
+
+## Submission check: `scripts/check_submission.py` (Hiệp)
+
+**Flow.** `python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <pdf> --video <file> --group-id NN --out <json>` runs six independent checks and writes one JSON object `{zip, group_id, summary, checks: [{id, status, detail}]}`. `status` is `PASS`, `FAIL` or `UNVERIFIED`; `UNVERIFIED` is never counted as a pass. The exit code is 1 on any `FAIL`; an unreadable zip or PDF is a `FAIL`, never a crash.
+
+**Checks.**
+1. `zip_name`: the file name matches `^\[Group\d{2}\]\.zip$` and the two digits equal `--group-id`.
+2. `zip_layout`: the zip contains `code/README.md`, something under `code/src/`, exactly one PDF whose SHA-256 matches `--pdf`, and exactly one link file. The "link file" is a text file at the zip root, outside `code/`, with an `http(s)` URL (our reading of the brief).
+3. `forbidden_files`: no `*.parquet`, no path component named `cache`, no `*.csv` except `reports/registry.csv`.
+4. `video_duration`: `ffprobe -show_entries format=duration` on `--video`, at most 1800 s. Without `ffprobe` (or without `--video`) the result is `UNVERIFIED`; a missing file is `FAIL`.
+5. `pdf_headings`: `pypdf` extracts the text of `--pdf`; each of the 8 headings (Abstract, Introduction, Related Work, Proposed, Experimental Setup, Results and Discussion, Conclusion, References) must start a line, case-insensitively, optionally preceded by a numeral such as `II.`, `3` or `B.`. `Proposed` also matches `Proposed Method`.
+6. `pii`: regexes for Vietnamese mobile numbers (`0` or `+84`/`84`, then `[35789]` and 8 digits, with spaces, hyphens or dots between groups) and for e-mail addresses, over the PDF text and every text file in the zip (text files up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
+
+**Limits.** The heading check cannot tell a real section title from a line that merely starts with the same word. The PII check can miss unusual formats and cannot see text inside images or binary files. Tests build fake zips and PDFs, and assemble fake phone and e-mail strings at run time so the scanner does not flag its own source.
+
+## Upstream evidence script (Đạt)
+
+`scripts/upstream_evidence.py` reads the original ViReCAX results at commit `223137a` and prints a Markdown report. It downloads public CSV logs and version-1 JSON records or reads them from `--checkout`, which must point to the pinned revision. It reads the local ViSoBERT cache manifest for the pooler seed and checksum.
+
+For each dev CSV, the script selects the version with the highest logged Macro F1. For test CSVs, it prints every evaluated version. It searches denominators from 10 to 3,000 for the smallest N that makes every accuracy multiplied by N integer within 1e-6. It displays denominators per file and pools them by task and split, then compares the logged scores with Tables 16 and 17. Missing Task 1 S3 rows are shown explicitly.
+
+The script reads no local test labels and trains no model. With `--lstm-check`, it runs a seeded CPU forward pass to show how changing one synthetic input affects another with a two-dimensional LSTM input. The generated report, including this check, is saved in `reports/upstream_evidence.md`.

@@ -6,16 +6,21 @@ Reproduction and improvement of the online-learning strategies (S1, S2, S3) from
 
 Direction: **Option 1, practical application.** We rewrite the stream simulation in plain Python (the original runs on Kafka/MongoDB), reproduce S1–S3 with DistilBERT-CNN, evaluate on a second dataset (EMSCAD), and build a moderation-queue application that ranks incoming posts by risk, takes moderator labels, and updates the model online with S2.
 
-> Status: scaffold. Sections marked *TODO* are filled in as the tasks land.
+> Status: in progress. Sections marked *TODO* are filled in as the tasks land.
 
 ## Setup
 
+Run these commands from the repository root. Set `PYTHONPATH` in each new shell before running the module commands below (PowerShell: `$env:PYTHONPATH = "src"`).
+
 ```bash
-uv venv --python 3.12 && source .venv/bin/activate      # or: python3.12 -m venv .venv
-pip install -r requirements.txt                          # CPU: tests, dummy learner, evaluation
-pip install -r requirements-gpu.txt                      # GPU runs (Kaggle already ships torch)
-pytest -q
+uv venv --python 3.12
+source .venv/bin/activate   # Windows (PowerShell): .venv\Scripts\Activate.ps1
+uv pip install -r requirements.txt
+export PYTHONPATH=src
+python -m pytest -q
 ```
+
+To compute embeddings locally, also install the GPU dependencies with `uv pip install -r requirements-gpu.txt`.
 
 ## Data
 
@@ -24,9 +29,9 @@ pytest -q
 | ViReCAX | Not redistributable. Request it from the authors (User Agreement in the original repo). For grading, a copy is shared privately with the teaching assistant: *TODO link* | `data/virecax/` |
 | EMSCAD | Public: [Kaggle (Real / Fake Job Posting Prediction)](https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction) · CC0: Public Domain (University of the Aegean, Vidros et al., 2017) | `data/emscad/` |
 
+Test labels are stored separately in `data/<ds>/test_labels.parquet` and are read only by `python -m lab03.eval.report --unlock-test`.
+
 Both ViReCAX and EMSCAD preparation pipelines are implemented below.
-Test labels are stored separately in `data/<ds>/test_labels.parquet`; training and
-stream generation never read this file. Evaluation must use the unlock gate in issue #1.
 
 ### ViReCAX original splits (issue #3)
 
@@ -233,9 +238,94 @@ reports/registry.csv  hypotheses registered before each run
 docs/code_walkthrough.md
 ```
 
+## Data preparation and embedding cache
+
+Prepare the splits as described in the **Data** section above (ViReCAX: `python -m lab03.data.virecax --raw-dir <authorized copy>`; EMSCAD: `python -m lab03.data.emscad --raw-path data/raw_emscad/fake_job_postings.csv`), then build the streams and the embedding cache:
+
+```bash
+# 20% initial set + 52 batches of 128, seeds 0, 1, 2 (writes streams/<ds>_seed<k>.json):
+python -m lab03.data.stream --dataset virecax --batch-size 128 --seeds 0 1 2
+python -m lab03.data.stream --dataset emscad  --batch-size 128 --seeds 0 1 2
+# Embedding cache for the frozen encoder (GPU; Kaggle notebook: notebooks/embed_gpu.ipynb):
+python -m lab03.embed --dataset virecax --backbone distilbert-base-multilingual-cased --out cache/
+python -m lab03.embed --dataset emscad  --backbone distilbert-base-multilingual-cased --out cache/
+```
+
+The cache is large and is not in the repository or the submission zip. Either download the private Kaggle Dataset (*TODO link*) into `cache/`, or recompute it with the commands above (`requirements-gpu.txt`).
+
+## Run one experiment
+
+```bash
+python -m lab03.run configs/virecax/s1_e1_dummy.yaml --seed 0     # writes runs/<run_id>/
+```
+
+One YAML per experiment in `configs/`, committed before the run (see `configs/example.yaml` for every key). Every run directory holds `config.yaml`, `versions.csv`, `meta.yaml` and `probs/`. Configurations, one file per `configs/<dataset>/<name>.yaml`:
+
+| Name pattern | Strategy | Feeds |
+|---|---|---|
+| `offline` | offline 100% | main table |
+| `s1_e{1,5}`, `s2_e{1,5}`, `s3_e{1,5}` | S1, S2, S3 with E epochs per batch | main table, Table 16 reproduction, claims C1 and C2 (S2 at E*) |
+
+The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests only. The "Offline 20%" row of the main table is version 0 of the S1 runs and needs no separate run.
+
 ## Reproducing the results
 
-*TODO (L-R3):* one command per table and figure, seeds, hardware, and run time.
+Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv`).
+
+**Where to get `runs/`.** The final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The team copy is in the Kaggle Dataset `lab03-data`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
+
+**Other inputs of `lab03.eval.report`.**
+
+- `manifests/virecax.json` and `manifests/emscad.json`: the report refuses a run whose manifest hash differs from the current one.
+- Dev labels: `data/<ds>/dev.parquet`, produced by the data preparation in the **Data** section (ViReCAX needs the authorized copy).
+- `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` once #16 adds them (committed, not generated).
+- Test labels `data/<ds>/test_labels.parquet` are read only by the unlock step below.
+
+**Default command (dev only, no test labels):**
+
+```bash
+python -m lab03.eval.report                                    # dev tables, figures, reports/facts.yaml
+python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --out numbers.json
+python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --video demo.mp4 --group-id NN --out check.json
+```
+
+### Test unlock (only for the runs approved in #16 and #19)
+
+Do not run these to explore. A dataset is unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
+
+```bash
+python -m lab03.eval.report --unlock-test --dataset emscad     # test numbers for EMSCAD (#19)
+python -m lab03.eval.report --unlock-test --dataset virecax    # at the final freeze (#16)
+```
+| Report item | Command | Output |
+|---|---|---|
+| Main table (offline 20%, offline 100%, S1-S3 x E) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
+| Paired-bootstrap differences | same command; pairs from `reports/comparisons.yaml` | `reports/tables/<ds>_<split>_comparisons.{csv,md}` |
+| Oracle gap | same command | `reports/tables/diag_<ds>_<split>.{csv,md}` |
+| Table 16 reproduction | same command after the ViReCAX unlock; paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.{csv,md}` |
+| F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
+| Claim C1: update time and Macro F1, S2 at E* vs offline 100% | same command (E* chosen on dev; needs the S2 and offline 100% runs) | `reports/tables/c1_<ds>_<split>.{csv,md}` |
+| Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
+| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` (on PR #72) | reported as `not measured` until the app runs |
+| Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
+
+The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
+
+
+### Seeds, hardware, run time
+
+Seeds 0, 1, 2 for every configuration. *TODO: hardware (GPU model, CPU, RAM) and wall-clock time per configuration, taken from `runs/*/meta.yaml` after the final runs.*
+
+## Run the app
+
+*TODO(#68, #67, #69): the launch command, the serving configuration (strategy, E) and the RAM and startup figures are filled in when the app is merged and measured. Do not copy numbers here before then.* The section will state:
+
+- **Command:** the launcher of #68 (one command from the repository root, after the Setup and cache steps above).
+- **Serving configuration:** S2 with the E chosen on dev (`_meta.e_star` in `reports/facts.yaml`).
+- **Requirements:** RAM and startup time as measured in #69 (`docs/app_e2e_test.md`, status `not measured` until then).
+- **Local only:** the app runs on the user's machine; nothing is uploaded.
+- **Data:** ViReCAX works only with a copy obtained from the authors. The public demo uses synthetic posts in the app's schema; EMSCAD only if the UI and backend support its labels and format.
+- **Test labels:** the app never reads `test_labels.parquet`.
 
 ## Team
 
