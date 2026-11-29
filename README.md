@@ -216,6 +216,25 @@ Preparation follows the ViReCAX contract:
 
 **Model adaptation (3 classes → 2 classes):** This PR provides `Splits.load("emscad").n_classes == 2` (`labels.json = ["REAL", "FAKE"]`) instead of ViReCAX's 3 classes (`["CLEAN", "WARNING", "SEEDING"]`). Per plan section 3 ("Riêng EMSCAD"), downstream learners (issue #8) will instantiate a 2-class output head (`C = 2`) with the same hyperparameters and stream dimensions as ViReCAX, and downstream evaluation (issue #5) will add binary `FAKE` F1 and PR-AUC alongside Macro F1.
 
+## Moderation app (issue #68)
+
+A local Gradio app for moderators: score a posting typed into the ViReCAX field form (or a CSV of postings),
+confirm or correct labels in risk order, and let every batch of 128 new labels trigger an S2 update that is
+served only if its dev Macro F1 is strictly higher. The Versions tab lists versions and rolls back manually.
+
+```bash
+pip install -r requirements.txt -r requirements-app.txt
+python -m lab03.app.ui --fake --threshold 4          # fake backend (#66), every page says FAKE BACKEND
+python -m lab03.app.ui --checkpoint PATH             # real backend (#67) with the v0 checkpoint (#73)
+```
+
+Open <http://127.0.0.1:7860>. `--threshold` exists only for the fake so a demo reaches an update after a few
+labels; the real backend always uses batches of 128. Real mode stops with an error if the checkpoint is missing
+or the backend is not installed; it never falls back to the fake. Fake scores and F1 values are synthetic and
+never go into the report. A CSV for "Score many postings" uses the raw field names of ViReCAX (`title`, `body`,
+…; `title` and `body` required) and an optional `post_id`. The 8 demo postings are invented, not taken from
+ViReCAX. Every posting goes through `virecax.build_text`, the template used to build the training data (K5).
+
 ## Layout
 
 ```
@@ -225,6 +244,7 @@ src/lab03/
   learners/           dummy.py (TF-IDF + SGD, CPU), transformer.py (DistilBERT-CNN)
   strategies/         offline.py, s1_s3.py; run_strategy() registry
   eval/               metrics.py, report.py (tables, figures, reports/facts.yaml)
+  app/                service.py (AppService contract), fake.py, moderation.py + ui.py (Gradio app)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
 configs/              one YAML per experiment, committed before running
 streams/              stream splits (ids only)
