@@ -1,0 +1,8 @@
+dataset: emscad
+learner: distilbert-cnn
+strategy: s1
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5
+batch_epochs: 5
