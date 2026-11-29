@@ -4,7 +4,7 @@ Reproduction and improvement of the online-learning strategies (S1, S2, S3) from
 
 > V.-Q. H. Nguyen, B.-K. P. Truong, A. H. Tran, D. T. Pham, S. T. Luu, T.-H. Do. *Abnormal job postings detection with explanation on Vietnamese job hunter platforms.* Neural Computing and Applications 38:445, 2026. DOI: [10.1007/s00521-026-12153-5](https://doi.org/10.1007/s00521-026-12153-5). Original code: <https://github.com/quocnguyenx43/ViReCAX>
 
-Direction: **Option 2, model improvement.** We rewrite the stream simulation in plain Python (the original runs on Kafka/MongoDB), reproduce S1–S3 with DistilBERT-CNN, evaluate on a second dataset (EMSCAD), and compare two improvements (replay buffer, EMA weight averaging) under the same splits and seeds.
+Direction: **Option 1, practical application.** We rewrite the stream simulation in plain Python (the original runs on Kafka/MongoDB), reproduce S1–S3 with DistilBERT-CNN, evaluate on a second dataset (EMSCAD), and build a moderation-queue application that ranks incoming posts by risk, takes moderator labels, and updates the model online with S2.
 
 > Status: in progress. Sections marked *TODO* are filled in as the tasks land.
 
@@ -228,7 +228,7 @@ src/lab03/
   contracts.py        data format, Stream, Learner protocol, RunLogger (shared interfaces)
   data/               virecax.py, emscad.py, stream.py (20% init + 80% stream)
   learners/           dummy.py (TF-IDF + SGD, CPU), transformer.py (DistilBERT-CNN)
-  strategies/         s1_s3.py, replay.py, ema.py; run_strategy() registry
+  strategies/         offline.py, s1_s3.py; run_strategy() registry
   eval/               metrics.py, report.py (tables, figures, reports/facts.yaml)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
 configs/              one YAML per experiment, committed before running
