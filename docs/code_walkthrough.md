@@ -117,6 +117,18 @@ The application must score posts that were never embedded. `TransformerLearner(.
 
 **Check.** `python -m lab03.learners.encoder --split dev -n 20` re-encodes cached posts and compares them with the cache (absolute tolerance 1e-4); it needs the local data, cache and torch.
 
+## Initial app model: `app/checkpoint.py` (Khang, for L-O2b)
+
+Experiment runs save probabilities, not weights, so the app needs a saved version 0.
+
+**Create.** `python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0` loads the ViReCAX splits, the seed-0 stream and the embedding cache. It trains the CNN head on `stream.init` with `train_initial`, the same code as version 0 of S1-S3 (at most 20 epochs, patience 5 on dev loss). Dev is used only for early stopping and Macro F1; test is not predicted. It then reloads the saved files and requires identical dev probabilities.
+
+**Output.** `head.pt` holds the head's `state_dict`. `meta.json` records the schema version, label order, encoder and revision, pooling, 512 tokens, 768 dimensions, training settings, seed, dev Macro F1, `batch_epochs` (E for app updates), commit, library versions and SHA-256 of the dataset manifest, cache and weights. Both stay outside Git and the zip.
+
+**Load.** `load_checkpoint(path)` returns `(learner, meta)`: it checks `meta.json` against the committed cache manifest and the weights against their hash, needs a 768-dimension cache, and attaches the frozen encoder for posts outside the cache. `CheckpointError` names what is missing or wrong. Adam starts fresh, as after initial training in the runner; dropout and shuffling restart from the seed, so later updates are not bit-identical to an experiment run.
+
+**Check.** `python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0` loads twice, scores an invented posting and requires identical probabilities. The first run downloads DistilBERT.
+
 ## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
 
 The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.
