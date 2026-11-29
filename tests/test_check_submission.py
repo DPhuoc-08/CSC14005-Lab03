@@ -98,11 +98,13 @@ def test_link_file_needs_url(tmp_path):
 
 
 def test_forbidden_files():
-    ok = ["code/src/a.py", "code/reports/registry.csv", "reports/registry.csv", "code/src/cachetools.py"]
+    ok = ["code/src/a.py", "code/reports/registry.csv", "code/src/cachetools.py"]
     assert cs.check_forbidden(ok)["status"] == "PASS"
-    bad = cs.check_forbidden(ok + ["code/data/x.parquet", "code/cache/e.npy", "code/runs/a.csv", "other/registry.csv.bak.csv"])
+    bad = cs.check_forbidden(ok + ["code/data/x.parquet", "code/cache/e.npy", "code/runs/a.csv", "other/registry.csv.bak.csv",
+                                    "code/reports/myreports/registry.csv", "reports/registry.csv"])
     assert bad["status"] == "FAIL"
-    for piece in ("x.parquet", "cache/e.npy", "runs/a.csv", "registry.csv.bak.csv"):
+    for piece in ("x.parquet", "cache/e.npy", "runs/a.csv", "registry.csv.bak.csv",
+                  "myreports/registry.csv", " reports/registry.csv"):
         assert piece in bad["detail"]
 
 

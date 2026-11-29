@@ -270,16 +270,33 @@ The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests o
 
 ## Reproducing the results
 
-Tables and figures are generated from `runs/` only; nothing here trains a model.
+Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv`).
+
+**Where to get `runs/`.** The final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The team copy is in the Kaggle Dataset `lab03-data`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
+
+**Other inputs of `lab03.eval.report`.**
+
+- `manifests/virecax.json` and `manifests/emscad.json`: the report refuses a run whose manifest hash differs from the current one.
+- Dev labels: `data/<ds>/dev.parquet`, produced by the data preparation in the **Data** section (ViReCAX needs the authorized copy).
+- `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` once #16 adds them (committed, not generated).
+- Test labels `data/<ds>/test_labels.parquet` are read only by the unlock step below.
+
+**Default command (dev only, no test labels):**
 
 ```bash
 python -m lab03.eval.report                                    # dev tables, figures, reports/facts.yaml
-python -m lab03.eval.report --unlock-test --dataset emscad     # test numbers; logged in reports/test_unlock.log
-python -m lab03.eval.report --unlock-test --dataset virecax    # run once, at the final freeze (#16)
 python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --out numbers.json
 python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --video demo.mp4 --group-id NN --out check.json
 ```
 
+### Test unlock (only for the runs approved in #16 and #19)
+
+Do not run these to explore. A dataset is unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
+
+```bash
+python -m lab03.eval.report --unlock-test --dataset emscad     # test numbers for EMSCAD (#19)
+python -m lab03.eval.report --unlock-test --dataset virecax    # at the final freeze (#16)
+```
 | Report item | Command | Output |
 |---|---|---|
 | Main table (offline 20%, offline 100%, S1-S3 x E) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
@@ -289,12 +306,11 @@ python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --vide
 | F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
 | Claim C1: update time and Macro F1, S2 at E* vs offline 100% | same command (E* chosen on dev; needs the S2 and offline 100% runs) | `reports/tables/c1_<ds>_<split>.{csv,md}` |
 | Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
-| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` | reported as `not measured` until the app runs |
+| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` (on PR #72) | reported as `not measured` until the app runs |
 | Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
 
 The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
 
-The test labels of each dataset may be unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
 
 ### Seeds, hardware, run time
 

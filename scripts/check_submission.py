@@ -24,7 +24,7 @@ MAX_VIDEO_SECONDS = 1800
 HEADINGS = ["Abstract", "Introduction", "Related Work", "Proposed", "Experimental Setup",
             "Results and Discussion", "Conclusion", "References"]
 FORBIDDEN_SUFFIXES = (".parquet", ".csv")
-ALLOWED_CSV = "reports/registry.csv"
+ALLOWED_CSV = "code/reports/registry.csv"
 LINK_SUFFIXES = (".txt", ".md", ".url", ".html")
 TEXT_SUFFIXES = (".md", ".txt", ".py", ".yaml", ".yml", ".json", ".toml", ".cfg", ".ini", ".ipynb",
                  ".tex", ".html", ".rst", ".url", ".sh")
@@ -80,12 +80,12 @@ def check_forbidden(names: list[str]) -> dict:
         low = n.lower()
         if low.endswith(".parquet") or "cache" in parts:
             bad.append(n)
-        elif low.endswith(".csv") and not low.endswith(ALLOWED_CSV):
+        elif low.endswith(".csv") and n != ALLOWED_CSV:
             bad.append(n)
     if bad:
         shown = ", ".join(bad[:10]) + (f" (+{len(bad) - 10} more)" if len(bad) > 10 else "")
         return result("forbidden_files", "FAIL", shown)
-    return result("forbidden_files", "PASS", "no *.parquet, cache/, or *.csv (except reports/registry.csv)")
+    return result("forbidden_files", "PASS", "no *.parquet, cache/, or *.csv (except code/reports/registry.csv)")
 
 
 def probe_duration(video: Path) -> float | None:
