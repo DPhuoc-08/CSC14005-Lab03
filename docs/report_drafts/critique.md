@@ -16,7 +16,7 @@ Draft ready to paste into Prism. Paper = Nguyen et al. (2026), Neural Comput. Ap
 
 **(d) Table 17.** Its DistilBERT-CNN rows for S1–S3 repeat the Task 1 rows of Table 16 exactly (p. 20). The released Task 2 logs give F1 27.92 / 28.41 (S1, E = 1 / 5), 28.54 / 26.52 (S2) and 37.57 / 30.68 (S3). None beats the Task 2 offline row (38.55), so the claim that online beats offline on Task 2 (pp. 19–20) is unsupported for DistilBERT-CNN. The online ACSA evaluation also keeps only the last 14 test postings, because `predictions` is overwritten after every batch (`model_2n.py:672-690`, D13).
 
-**(e) Input template.** The stream is formatted by `experiments/utils.py:31-87`, while the initial model was trained on `create_X` text (D11). The first online version drops to dev F1 0.364 (E = 5) and 0.245 (E = 1). This may depress all online rows; we have not isolated the effect, so it stays inconclusive. We use one template (K5).
+**(e) Input template.** The stream is formatted by `experiments/utils.py:31-87`, while the initial model was trained on `create_X` text (D11). This mismatch may depress all online rows; we have not isolated the effect, so it stays inconclusive. We use one template (K5).
 
 **(f) Baseline.** Online strategies are compared only with offline training on 20% of the data (p. 19). We add offline 100% as an upper bound: `[TODO offline100]` against `[TODO best online]`, difference `[TODO CI]`.
 
@@ -37,11 +37,11 @@ Draft ready to paste into Prism. Paper = Nguyen et al. (2026), Neural Comput. Ap
 | (b) | tr.20: "online strategies, especially Strategy 3, significantly enhance performance"; D9; S3 E=1 52.62 và S2 E=1 50.67 (Bảng 16) | đọc PDF |
 | (c) | Bảng 16 tr.20: 56.14 / 58.98 / 53.90 / 53.64; Bảng 12 tr.18: Acc 56.14, F1 56.32, Pre 58.98, Rec 53.90 (thứ tự cột Bảng 12 là Acc F1 Pre Rec); D16 | đọc PDF |
 | (d) | Bảng 17 tr.20, dòng Offline DistilBERT-CNN Task 2 F1 38.55; log `system/experiments/results/1/strat{0,1,2}/task2_distil_cnn_20_80_{1,5}epoch_*_evaltest*.csv`; `model_2n.py:672-690`; audit A-04; D13 | log và audit |
-| (e) | `experiments/utils.py:31-87`; F1 dev v1 0.364 / 0.245; D11 | theo bảng D |
+| (e) | `experiments/utils.py:31-87`; D11. v1 là mô hình ban đầu chèn tay (README code gốc), không phải phiên bản online. Dòng v1 của log dev E=1 và E=5 cùng `_id` `66bb4683…`, cùng acc/pre/recall; F1 0.364 khớp `system/models/v1_dev/task_1_cnn_distil.json`, còn 0.245283 ở log E=1 trùng F1 v1 Task 2 (`task_2_cnn_distil.json`, 0.24528326850308274) | log, file v1 (T6 27/11, theo review của Khang ở #54) |
 | (f) | tr.19: "the offline learning with 20% data results provides a baseline" | đọc PDF |
 
 **Còn phải làm:**
 - `[TODO ...]`: điền sau khi mở khóa test (#16, ≤ T4 09/12), lấy từ các khóa `virecax.s3_e1.test.macro_f1` (std), `virecax.s2_e1.test.macro_f1` (std), `virecax.s3_e1_vs_s2_e1.test.diff_macro_f1`, `virecax.offline20.test.macro_f1`, `virecax.oracle_gap` của từng cấu hình; tên khóa offline 100% và cấu hình online tốt nhất chốt sau khi có `runs/`.
-- Thêm vào `reports/facts_manual.yaml` (kèm trang) mọi số paper ở trên: 56.32, 56.80, 52.62, 53.64, 50.67, 1.95, 56.14, 58.98, 53.90, 38.55, 27.92, 28.41, 28.54, 26.52, 37.57, 30.68, 0.364, 0.245, 14. Làm sau khi #39 và #41 merge, vì cả hai PR cũng sửa file này.
+- Thêm vào `reports/facts_manual.yaml` (kèm trang) mọi số paper ở trên: 56.32, 56.80, 52.62, 53.64, 50.67, 1.95, 56.14, 58.98, 53.90, 38.55, 27.92, 28.41, 28.54, 26.52, 37.57, 30.68, 14. Bỏ 0.364 và 0.245 khỏi danh sách: (e) không còn dùng hai số này. Làm sau khi #39 và #41 merge, vì cả hai PR cũng sửa file này.
 - Ý (e): theo #12, người làm chọn để ở thân bài hay chuyển sang §V-F. Bản nháp để ở thân bài, có ghi "inconclusive".
 - Đếm chữ: phần tiếng Anh (từ "Results and strengths" đến hết "Open questions") phải ≤ 500.

@@ -79,7 +79,7 @@ counts, `lab_commit` (`"unknown"` outside Git), and file SHA-256 hashes.
 
 ## Embedding cache: `embed.py` (Phước)
 
-The encoder is frozen in the original code (`baseline/models.py:55-71`), so its output for a post never changes during training. `embed.py` therefore computes one vector per post once, on a GPU, and every later run (offline, S1–S3, replay, EMA) trains only the CNN head on these cached vectors on a CPU.
+The encoder is frozen in the original code (`baseline/models.py:55-71`), so its output for a post never changes during training. `embed.py` therefore computes one vector per post once, on a GPU, and every later run (offline, S1–S3) trains only the CNN head on these cached vectors on a CPU.
 
 Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
@@ -103,7 +103,7 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 **Training and inference.** `fit` runs in `train()` mode with Adam (lr 1e-3) and minibatch 32, using `CrossEntropyLoss` on the log-probabilities (equivalent to NLL). Minibatch order comes from a `torch.Generator(seed)`; dropout masks come from a private RNG stream, so the same seed gives the same result and the global torch RNG is untouched. `predict_proba` runs in `eval()` under `no_grad`.
 
-**Intermediate outputs and predictions.** `snapshot()` returns a CPU copy of the head's `state_dict` (no optimizer), which S2/S3 use to roll back and EMA averages. `restore()` loads it back. `reset_optimizer()` creates a fresh Adam, which the strategies call after the initial training, as the original code does. Predictions are the class probabilities that `RunLogger` saves for dev and test.
+**Intermediate outputs and predictions.** `snapshot()` returns a CPU copy of the head's `state_dict` (no optimizer), which S2/S3 use to roll back. `restore()` loads it back. `reset_optimizer()` creates a fresh Adam, which the strategies call after the initial training, as the original code does. Predictions are the class probabilities that `RunLogger` saves for dev and test.
 
 ## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
 
@@ -119,18 +119,6 @@ The original code simulates the stream with Kafka and MongoDB. We rewrite the sa
 - **S3** trains on the 4 most recent batches merged (512 posts) instead of batch k when k is a multiple of M = 4, and on batch k otherwise. After every update it selects on dev like S2 (`online_training_3.py:51, 69-89`, D3). The original code also skips the first post of the stream (D12); we do not reproduce that (K7).
 
 Probabilities are always those of the **candidate** k, saved before any restore, so the evaluation can rebuild the serving model at every version from `accepted` (`eval/metrics.serving_versions`). No strategy reads `test_labels.parquet`; a test runs `run.py` end to end with file access to it set to fail.
-
-## Replay buffer: `strategies/replay.py` (Phúc)
-
-## EMA: `strategies/ema.py` (Phước)
-
-Improvement 2 serves an exponential moving average of the weights instead of the latest weights (Polyak and Juditsky, 1992; Izmailov et al., 2018). The weights θ that learn follow S1 exactly: every batch is learned, and dev labels are never used to choose a version. The served model θ̄ starts as θ̄_0 = θ_0, and after update k it becomes θ̄_k = α·θ̄_(k−1) + (1−α)·θ_k, with α = `ema_decay` (default 0.7).
-
-**One version.** After `fit` on batch k: `theta = snapshot()` (θ_k), `theta_bar = average_states(theta_bar, theta, α)`, `restore(theta_bar)`, save the dev/test probabilities and the `versions.csv` row of θ̄_k with `accepted = 1`, then `restore(theta)` so learning continues on θ_k. `restore` only loads weights, so the optimizer state is untouched. `train_sec` includes the copy and the averaging, so the cost is compared fairly with S1.
-
-**`average_states`** works on any snapshot: nested dicts, `numpy` float arrays, `torch` float tensors (state dicts of the transformer learner), and `sklearn` classifiers with `coef_`/`intercept_` (the dummy learner). Integer and boolean entries (step counters, flags) are taken from the newest snapshot. Inputs are never modified.
-
-**Checks.** α = 0 gives the same probabilities as S1; α = 1 keeps v0 at every version; the learning weights end identical to S1 with the same seed. Configs are named `ema_e<E>_a<α without the dot>` (for example `ema_e5_a07`), because a dot would break the `facts.yaml` keys.
 
 ## Evaluation and reporting: `eval/` (Hiệp)
 
