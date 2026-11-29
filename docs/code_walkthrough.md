@@ -138,13 +138,29 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 ## Moderation app: `app/moderation.py`, `app/ui.py` (Phước, #68)
 
-**Flow.** `python -m lab03.app.ui` builds an `AppService` (#66): `FakeAppService` with `--fake`, or `lab03.app.backend.create_service(checkpoint=PATH)` (#67) with `--checkpoint`. Real mode raises a clear error, and never falls back to the fake, if the checkpoint path is missing or the backend module is absent. `Moderation` wraps the service and holds only display state: the last queue, the posts labelled in this session (so a label can still be corrected after the post leaves the queue), the last known batch progress, and an action log. `ui.build_ui` lays out three tabs and wires each button to one `Moderation` method; after every action it refreshes the status line, the queue and the versions. Gradio is imported only inside `build_ui`, so the logic is tested without a browser (`tests/test_app_ui.py`).
+**Flow.** `python -m lab03.app.ui` builds an `AppService` (#66). `--fake` gives `FakeAppService`. `--checkpoint PATH` calls `lab03.app.backend.create_service(checkpoint=PATH)` (#67). Real mode stops with a clear error if the checkpoint or the backend module is missing, and never falls back to the fake. `ui.build_ui` lays out three tabs and wires each button to one method of `Moderation`. Gradio is imported only there, so `tests/test_app_ui.py` needs no browser.
 
-**Score.** The form has the 21 ViReCAX fields; title and body are required, each field is at most 10,000 characters, and minimum salary or age may not exceed the maximum when both are numbers (text such as "thỏa thuận" is accepted). The fields are joined by `virecax.build_text`, which applies `preprocess_value` and the single template `join_fields` that `_read_split` also uses (K5); a test checks that `build_text` returns exactly the exported text of every synthetic row. The post id is `post-` plus the first 10 hex digits of SHA-1 of the joined text, so submitting the same posting twice does not create a second post. The result shows the three probabilities, the risk score P(WARNING) + P(SEEDING) and the served version. A CSV (raw field names, optional `post_id`) is validated row by row and scored in one `score()` call only if every row is valid.
+**Inputs and outputs.** The Score tab is a form with the 21 ViReCAX fields. Validation rules:
+- title and body are required;
+- each field has at most 10,000 characters;
+- the numeric minimum salary or age must not exceed the maximum.
 
-**Queue and labels.** The queue table is `service.queue()` (risk descending, ties by id). Selecting a post shows its text and probabilities and preselects the predicted label. Saving calls `label()`; the receipt says whether the label was added, replaced or unchanged and gives the batch progress. When the receipt reports `ready_for_update`, the app calls `maybe_update()` at once and shows the S2 decision with its reason.
+A CSV with the same field names is validated row by row and scored in one call. Fields are joined by `virecax.build_text`, which uses the same `join_fields` template as `_read_split` (K5); a test checks that it reproduces the exported text. The post id is `post-` plus 10 hex digits of SHA-1 of that text, so resubmitting a posting does not duplicate it.
 
-**Versions.** The table lists every version with accepted or rejected status, the served flag, dev Macro F1, training time and labels used. Only accepted versions that are not served can be chosen for rollback. A rollback is logged with kind `manual`; S2 decisions are logged as `automatic`. "Run S2 update" retries an update after a `service_unavailable` error, which leaves labels and versions unchanged. Every contract error code maps to a fixed message (`ERROR_MESSAGES`).
+**Design.** `Moderation` keeps only display state:
+- the last queue;
+- posts labelled in this session, so a label can be corrected after the post leaves the queue;
+- the last batch progress;
+- an action log that separates automatic S2 decisions from manual rollbacks.
+
+Each contract error code maps to a fixed message.
+
+**Training and inference.** The UI never trains. When a `LabelReceipt` reports `ready_for_update`, it calls `maybe_update()` at once and shows the outcome. "Run S2 update" retries after `service_unavailable`.
+
+**Outputs.** The app shows:
+- the three probabilities, the risk score and the served version;
+- the risk-sorted queue;
+- a version table with dev Macro F1 and status. Only accepted versions that are not served can be restored.
 
 ## Upstream evidence script (Đạt)
 
