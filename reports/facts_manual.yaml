@@ -169,3 +169,27 @@ emscad_splits:
     stream_batch_size: 128
     stream_dropped: 94
   source: "manifests/emscad.json & streams/emscad_seed{0,1,2}.json"
+
+upstream_distilbert_cnn_task1_logged_f1_pct:
+  value: {s1_e1: 44.67, s1_e5: 46.58, s2_e1: 50.67, s2_e5: 49.98}
+  source: "ViReCAX @223137a, system/experiments/results/1/strat{0,1}/task1_distil_cnn_20_80_{1,5}epoch_*_evaltest.csv, avg_f1 as percentages"
+
+upstream_distilbert_cnn_task2_logged_f1_pct:
+  value: {s1_e1: 27.92, s1_e5: 28.41, s2_e1: 28.54, s2_e5: 26.52, s3_e1: 37.57, s3_e5: 30.68}
+  source: "ViReCAX @223137a, system/experiments/results/1/strat{0,1,2}/task2_distil_cnn_20_80_{1,5}epoch_*_evaltest*.csv, avg_f1 as percentages"
+
+upstream_distilbert_cnn_s1_v1_dev_f1:
+  value: 0.363991779815335
+  source: "ViReCAX @223137a, system/models/v1_dev/task_1_cnn_distil.json, initial Task 1 version-1 record"
+
+upstream_accuracy_denominators:
+  value: {task1_dev: 1206, task1_test: 2414, task2_dev: 88, task2_test: 56}
+  source: "Derived from the acc columns of the pinned evaluation logs using scripts/upstream_evidence.py"
+
+upstream_acsa_last_batch_posts:
+  value: 14
+  source: "ViReCAX @223137a, system/processor/model_2n.py:665-710, pooled Task 2 test denominator 56 over 4 aspects"
+
+paper_table16_s3_s2_e1_gap_pct:
+  value: 1.95
+  source: "Nguyen et al. (2026), Table 16, p. 20, DistilBERT-CNN E=1: 52.62 minus 50.67"
