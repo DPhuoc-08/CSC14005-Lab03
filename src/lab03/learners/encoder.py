@@ -56,14 +56,14 @@ def post_problem(text: object) -> str | None:
 
 
 # ---------------------------------------------------------------- cấp vector
-def _check_vectors(vectors: object, n: int, dim: int) -> np.ndarray:
+def _check_vectors(vectors: object, n: int, dim: int, source: str = "encoder") -> np.ndarray:
     if not isinstance(vectors, np.ndarray) or vectors.shape != (n, dim):
-        raise ValueError(f"encoder must return an array of shape ({n}, {dim}), "
+        raise ValueError(f"{source} must give an array of shape ({n}, {dim}), "
                          f"got {getattr(vectors, 'shape', type(vectors).__name__)}")
     if vectors.dtype != np.float32:
-        raise ValueError(f"encoder must return float32, got {vectors.dtype}")
+        raise ValueError(f"{source} must give float32, got {vectors.dtype}")
     if not np.isfinite(vectors).all():
-        raise ValueError("encoder returned NaN or infinite values")
+        raise ValueError(f"{source} gave NaN or infinite values")
     return vectors
 
 
@@ -148,10 +148,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     picked = [texts[i] for i in np.linspace(0, len(texts) - 1, min(args.n, len(texts)), dtype=int)]
     cached = matrix[[index[embed.sha1(t)] for t in picked]]
     fresh = FrozenEncoder.from_manifest(args.manifest, device=args.device)(picked)
+    try:  # NaN làm mọi phép so sánh sai thành False, nên phải kiểm cả hai phía trước khi tính sai số
+        _check_vectors(cached, len(picked), matrix.shape[-1], "cache")
+        _check_vectors(fresh, len(picked), matrix.shape[-1])
+    except ValueError as exc:
+        raise SystemExit(f"FAIL: {exc}") from None
     diff = float(np.abs(fresh - cached).max())
     print(f"Re-encoded {len(picked)} cached posts: dtype {fresh.dtype}, shape {fresh.shape}, "
           f"max |diff| = {diff:.3e} (atol {args.atol:g})")
-    if diff > args.atol:
+    if not diff <= args.atol:
         raise SystemExit("FAIL: re-encoded vectors differ from the cache")
     print("PASS")
 
