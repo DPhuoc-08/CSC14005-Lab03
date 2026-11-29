@@ -1,7 +1,7 @@
 # End-to-end test script and measurement status for the app (issue #69, L-O5)
 
 Owner: Hiệp. Rules: the app never reads test labels; every number below records commit, device and data split.
-Registered before any number: rows `C1` and `C2` of `reports/registry.csv`.
+Registered before any number: rows `C1` and `C2` of `reports/registry.csv` (margin and control confirmed by DPhuoc-08 on #62, 2026-11-29). The C2 control is the simulated arrival order (row order of the split); it is not true arrival order. C3 is registered (#69 step 4) before the first measurement.
 
 ## 1. Flow to test (needs #67 backend and #68 UI)
 
@@ -10,10 +10,14 @@ Registered before any number: rows `C1` and `C2` of `reports/registry.csv`.
 | 1 | Start the app with the command from the README section "Run the app" | UI opens; startup time and peak RAM are noted for C3 | commit, device |
 | 2 | Score one synthetic post (schema of the app) | the post appears in the queue with a risk score and a label guess | pass/fail |
 | 3 | Confirm a label for a queued post | the post leaves the queue; the labelled pool grows by one | pass/fail |
-| 4 | Trigger an update (S2) with the confirmed posts | a candidate version is trained; accepted only if the dev check passes; the version list shows `accepted` and `train_sec` | pass/fail |
+| 3b | Confirm the same post again, once with the same label and once with a different label | the pool does not grow (still one entry per post id); a different label replaces the earlier one and the last label is used for the update. Record the pool size before and after | pass/fail, pool size |
+| 3c | Start from a fixture with 127 confirmed labels, then confirm one more (128th) | no update is triggered at 127; at 128 the app starts the update by itself, with no manual trigger. Record the pool size, the trigger time and the decision | pass/fail |
+| 4 | After the update of step 3c (or one manual update of a smaller pool, if the app has that action) | a candidate version is trained; accepted only if the dev check passes; the version list shows `accepted` and `train_sec`. Record which branch (accepted or rejected) was observed | pass/fail, branch |
 | 5 | Reject a candidate | the served model stays the previous accepted version | pass/fail |
 | 6 | Restore an older checkpoint | the served model and its dev F1 equal those logged for that version | pass/fail |
 | 7 | Restart the app | the queue, labelled pool and version list are the same as before | pass/fail |
+
+Fixtures: the 127 to 128 labels fixture and the duplicate-label cases are synthetic and handed to #25 together with the command that loads them (checkpoint v0 from #73).
 
 Allowed data: synthetic posts and EMSCAD public posts; ViReCAX only if the data was obtained from the authors. No test label is read at any step. Dummy-learner results, baseline results (`runs/`) and real-app results are recorded in three separate tables and never mixed.
 
