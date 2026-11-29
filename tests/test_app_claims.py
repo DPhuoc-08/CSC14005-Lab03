@@ -67,13 +67,30 @@ def test_test_claims_only_after_unlock_and_use_dev_e_star(lab, monkeypatch):
 
 def test_choose_e_star_tie_goes_to_five():
     from types import SimpleNamespace as NS
-    mk = lambda strat, e: [NS(cfg={"strategy": strat, "batch_epochs": e})]  # noqa: E731
+    mk = lambda strat, e: [NS(cfg={"strategy": strat, "batch_epochs": e, "learner": "distilbert-cnn"})]  # noqa: E731
     by_name = {"s1_e1": mk("s1", 1), "s1_e5": mk("s1", 5), "s2_e1": mk("s2", 1), "s2_e5": mk("s2", 5)}
     table = {n: {"macro_f1": {"mean": 0.5}} for n in by_name}
     assert app_claims.choose_e_star(table, by_name) == 5
     table["s1_e1"]["macro_f1"]["mean"] = 0.6
     assert app_claims.choose_e_star(table, by_name) == 1
     assert app_claims.choose_e_star({}, {}) is None
+
+
+def test_e_star_and_s2_ignore_other_backbones_and_variants():
+    from types import SimpleNamespace
+
+    by_name = {
+        "s2_e1": [SimpleNamespace(cfg={"learner": "distilbert-cnn", "strategy": "s2", "batch_epochs": 1})],
+        "s2_e5": [SimpleNamespace(cfg={"learner": "distilbert-cnn", "strategy": "s2", "batch_epochs": 5})],
+        "a_visobert": [SimpleNamespace(cfg={"learner": "visobert-lstm", "strategy": "s2", "batch_epochs": 5})],
+        "a_variant": [SimpleNamespace(cfg={
+            "learner": "distilbert-cnn", "strategy": "s2", "batch_epochs": 5, "variant": "trial",
+        })],
+    }
+    scores = {"s2_e1": 0.6, "s2_e5": 0.5, "a_visobert": 1.0, "a_variant": 1.0}
+    table = {name: {"macro_f1": {"mean": score}} for name, score in scores.items()}
+    assert app_claims.choose_e_star(table, by_name) == 1
+    assert app_claims._find(by_name, "s2", 5) == "s2_e5"
 
 
 def test_speedup_needs_same_device_metadata(lab):

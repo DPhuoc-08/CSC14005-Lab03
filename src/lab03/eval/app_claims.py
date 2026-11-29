@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from lab03.eval import final_tables, metrics, triage
+from lab03.eval import metrics, triage
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -27,13 +27,29 @@ import matplotlib.pyplot as plt  # noqa: E402
 KS = triage.DEFAULT_KS
 
 
+def _registered_groups(by_name: dict) -> dict:
+    """Return the unmodified DistilBERT-CNN baselines registered for C1 and C2."""
+    groups = {}
+    for name, runs in by_name.items():
+        cfg = runs[0].cfg
+        if cfg.get("learner") != "distilbert-cnn" or cfg.get("variant"):
+            continue
+        strategy = cfg.get("strategy")
+        epochs = cfg.get("batch_epochs")
+        if strategy == "offline" and epochs is None and name == "offline":
+            groups[name] = runs
+        if strategy in ("s1", "s2", "s3") and epochs in (1, 5) and name == f"{strategy}_e{epochs}":
+            groups[name] = runs
+    return groups
+
+
 def choose_e_star(table_dev: dict, by_name: dict) -> int | None:
     """E* ∈ {1, 5}: E có trung bình F1 dev (mô hình phục vụ sau lô cuối) qua S1, S2, S3 cao hơn; hòa thì E=5."""
-    real = final_tables.experiment_groups(by_name)
+    registered = _registered_groups(by_name)
     means = {}
     for epochs in (1, 5):
-        vals = [table_dev[n]["macro_f1"]["mean"] for n, r in real.items()
-                if final_tables._strategy_of(r) in ("s1", "s2", "s3") and final_tables._epochs_of(r) == epochs]
+        vals = [table_dev[name]["macro_f1"]["mean"] for name, runs in registered.items()
+                if runs[0].cfg.get("batch_epochs") == epochs]
         if vals:
             means[epochs] = float(np.mean(vals))
     if not means:
@@ -42,10 +58,8 @@ def choose_e_star(table_dev: dict, by_name: dict) -> int | None:
 
 
 def _find(by_name: dict, strategy: str, epochs: int | None = None) -> str | None:
-    cands = [n for n, r in sorted(final_tables.experiment_groups(by_name).items())
-             if n != final_tables.OFFLINE20 and final_tables._strategy_of(r) == strategy
-             and (epochs is None or final_tables._epochs_of(r) == epochs)]
-    return cands[0] if cands else None
+    name = strategy if epochs is None else f"{strategy}_e{epochs}"
+    return name if name in _registered_groups(by_name) else None
 
 
 def _device_ids(runs) -> list[str | None]:
@@ -58,9 +72,8 @@ def _device_ids(runs) -> list[str | None]:
     return out
 
 
-def same_device(runs_a, runs_b) -> tuple[bool, str]:
-    """(True, "") nếu mọi run của hai nhóm ghi cùng một thiết bị; ngược lại (False, lý do)."""
-    ids = _device_ids(list(runs_a) + list(runs_b))
+def _same_device(ids: list[str | None]) -> tuple[bool, str]:
+    """(True, "") nếu mọi run ghi cùng một thiết bị; ngược lại (False, lý do)."""
     if not ids or any(i is None for i in ids):
         return False, "device metadata missing for at least one run"
     if len(set(ids)) != 1:
@@ -86,18 +99,6 @@ def require_inputs(dataset: str, by_name: dict, e_star: int | None, seeds=(0, 1,
                          + ". Nothing was read or logged.")
 
 
-def _device(runs) -> str:
-    seen = []
-    for r in runs:
-        meta = r.dir / "meta.yaml"
-        if meta.exists():
-            m = (yaml.safe_load(meta.read_text(encoding="utf-8")) or {}).get("machine", {})
-            seen.append(" ".join(str(m.get(k, "")) for k in ("system", "machine", "processor")).strip() or "unknown")
-        else:
-            seen.append("unknown")
-    return "; ".join(sorted(set(seen))) if seen else "unknown"
-
-
 def _seed_probs(plots: dict, name: str) -> dict[int, np.ndarray]:
     return {s["seed"]: s["final_probs"] for s in plots[name]}
 
@@ -120,10 +121,11 @@ def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict,
         "runs": [r.id for r in by_name[off]]}
     facts[f"{dataset}.c1_time.{split}.train_sec_s2_update"] = s2_sec
     # Tỷ lệ chỉ ghi khi metadata xác nhận hai nhóm run cùng thiết bị; không thì giữ thời gian gốc.
-    comparable, why = same_device(by_name[off], by_name[s2])
+    devices = _device_ids(by_name[off] + by_name[s2])
+    comparable, why = _same_device(devices)
     if comparable and s2_sec["mean"] > 0:
         facts[f"{dataset}.c1_time.{split}.speedup"] = {"mean": round(float(np.mean(off_sec)) / s2_sec["mean"], 4)}
-    out["device"] = _device(by_name[off] + by_name[s2])
+    out["device"] = "; ".join(sorted({identity or "unknown" for identity in devices})) or "unknown"
     out["time_status"] = "same device" if comparable else f"not comparable: {why}"
 
     # C1: hiệu Macro F1
