@@ -367,12 +367,17 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         v0 = offline20_group(by_name)
         if v0:
             by_name_all[final_tables.OFFLINE20] = v0
-        todo = [("dev", load_dev_labels(paths, ds), None)]
-        if ds == unlock_dataset:
-            repro_spec = final_tables.validate(reports, ds, "test", by_name_all)
-            y_test, labels_sha = read_test_labels(paths, ds)
-            todo.append(("test", y_test, repro_spec))
-        for split, y, repro_spec in todo:
+        e_star = None
+        steps = ["dev"] + (["test"] if ds == unlock_dataset else [])
+        for split in steps:
+            repro_spec = None
+            if split == "dev":
+                y = load_dev_labels(paths, ds)
+            else:
+                # Mọi kiểm tra đầu vào chạy trước khi mở nhãn test: thiếu run hoặc seed thì không mở khóa.
+                repro_spec = final_tables.validate(reports, ds, "test", by_name_all)
+                app_claims.require_inputs(ds, by_name_all, e_star)
+                y, labels_sha = read_test_labels(paths, ds)
             f, table, plots = compute_split(paths, ds, split, y, by_name_all, pairs, n_boot)
             if split == "dev":  # E* chỉ chọn từ dev, cả khi báo cáo C1, C2 trên test
                 e_star = app_claims.choose_e_star(table, by_name_all)

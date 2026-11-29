@@ -6,20 +6,15 @@ import yaml
 
 from lab03 import contracts
 from lab03.eval import app_claims, report
-from test_eval import N_VERSIONS, _guard_test_labels, _probs, lab  # noqa: F401  (fixture)
+from test_eval import N_VERSIONS, _guard_test_labels, _probs, add_offline as _add_offline, lab  # noqa: F401  (fixture)
 
 
-def _add_offline(paths, labels, ds, seeds=(0, 1, 2), train_sec=5.0):
-    y_dev, y_test, k = labels[ds]
-    rng = np.random.default_rng(9)
-    sha = report._sha256(paths.manifests / f"{ds}.json")
-    for seed in seeds:
-        cfg = {"dataset": ds, "strategy": "offline", "learner": "distilbert-cnn", "manifest_sha256": sha}
-        lg = contracts.RunLogger(cfg, seed, root=paths.runs)
-        lg.log_version(0, 5000, True, 0.5, train_sec)
-        lg.save_probs("dev", 0, _probs(rng, y_dev, k, 0.5))
-        lg.save_probs("test", 0, _probs(rng, y_test, k, 0.5))
-        (lg.dir / "meta.yaml").write_text(yaml.safe_dump({"machine": {"system": "Linux", "machine": "x86_64", "processor": "cpu-x"}}))
+def _add_meta(paths, ds, strategies=("s1", "s2"), processor="cpu-x"):
+    """meta.yaml (thiết bị) cho run của các chiến lược đã cho; fixture `lab` không tạo meta."""
+    for d in sorted(paths.runs.iterdir()):
+        cfg = yaml.safe_load((d / "config.yaml").read_text(encoding="utf-8"))
+        if cfg["dataset"] == ds and cfg["strategy"] in strategies:
+            (d / "meta.yaml").write_text(yaml.safe_dump({"machine": {"system": "Linux", "machine": "x86_64", "processor": processor}}))
 
 
 def _facts(paths):
@@ -29,6 +24,7 @@ def _facts(paths):
 def test_dev_c1_c2_tables_and_facts(lab):
     paths, labels = lab
     _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax")
     report.generate(paths, n_boot=50)
     facts = _facts(paths)
     assert facts["_meta"]["e_star"]["virecax"] == 1
@@ -54,6 +50,7 @@ def test_dev_c1_c2_tables_and_facts(lab):
 def test_test_claims_only_after_unlock_and_use_dev_e_star(lab, monkeypatch):
     paths, labels = lab
     _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax")
     _guard_test_labels(monkeypatch)
     report.generate(paths, n_boot=50)  # không mở khóa: không đọc nhãn test, không có số test
     assert not list(paths.reports.rglob("c*_virecax_test*"))
@@ -77,3 +74,33 @@ def test_choose_e_star_tie_goes_to_five():
     table["s1_e1"]["macro_f1"]["mean"] = 0.6
     assert app_claims.choose_e_star(table, by_name) == 1
     assert app_claims.choose_e_star({}, {}) is None
+
+
+def test_speedup_needs_same_device_metadata(lab):
+    """Thiếu metadata của S2 hoặc khác máy: giữ thời gian gốc, không ghi tỷ lệ, ghi trạng thái không so được."""
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")  # offline có meta, S2 chưa có
+    report.generate(paths, n_boot=50)
+    facts = _facts(paths)
+    assert "virecax.c1_time.dev.speedup" not in facts
+    assert facts["virecax.c1_time.dev.train_sec_s2_update"]["mean"] == pytest.approx(0.1)
+    c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
+    assert pd.isna(c1.loc[0, "speedup"]) and c1.loc[0, "time_status"].startswith("not comparable")
+    assert "not comparable" in (paths.reports / "tables" / "c1_virecax_dev.md").read_text(encoding="utf-8")
+    _add_meta(paths, "virecax", processor="cpu-other")  # khác máy với offline (cpu-x)
+    report.generate(paths, n_boot=50)
+    assert "virecax.c1_time.dev.speedup" not in _facts(paths)
+    assert "different devices" in pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv").loc[0, "time_status"]
+
+
+@pytest.mark.parametrize("seeds", [(), (0,)])
+def test_unlock_refused_when_offline_evidence_missing(lab, monkeypatch, seeds):
+    """Thiếu offline 100% hoặc thiếu seed: không mở nhãn test, không có log, không có bảng test."""
+    paths, labels = lab
+    if seeds:
+        _add_offline(paths, labels, "virecax", seeds=seeds)
+    _guard_test_labels(monkeypatch)
+    with pytest.raises(SystemExit, match="Cannot unlock"):
+        report.generate(paths, unlock_dataset="virecax", n_boot=50)
+    assert not (paths.reports / report.UNLOCK_LOG).exists()
+    assert not list(paths.reports.rglob("*_test*"))

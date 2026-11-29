@@ -6,7 +6,7 @@ import yaml
 
 from lab03 import contracts
 from lab03.eval import final_tables, report
-from test_eval import N_DEV, N_TEST, N_VERSIONS, _guard_test_labels, _probs, lab  # noqa: F401  (fixture)
+from test_eval import N_DEV, N_TEST, N_VERSIONS, _guard_test_labels, _probs, add_offline, lab  # noqa: F401  (fixture)
 
 
 def _add_runs(paths, labels, ds, strategy, extra, seeds=(0, 1, 2)):
@@ -60,10 +60,11 @@ def test_offline20_matches_v0_of_s1(lab):
 def test_unlock_works_with_baselines_only_and_has_no_replay_ema_rows(lab):
     """Option 1: không có replay/EMA, không cần final_choice.yaml; mở khóa chạy với chỉ S1, S2 (và offline)."""
     paths, labels = lab
+    add_offline(paths, labels, "virecax")
     report.generate(paths, n_boot=50)
     report.generate(paths, unlock_dataset="virecax", n_boot=50)
     main = pd.read_csv(paths.reports / "tables" / "main_virecax_test.csv")
-    assert list(main["row"]) == ["Offline 20% (v0)", "S1, E=1", "S2, E=1"]
+    assert list(main["row"]) == ["Offline 20% (v0)", "Offline 100%", "S1, E=1", "S2, E=1"]
     assert not list((paths.reports / "tables").glob("ablation_*"))
     diag = pd.read_csv(paths.reports / "tables" / "diag_virecax_test.csv")
     assert "ece_mean" not in diag.columns and "oracle_gap_mean" in diag.columns
@@ -75,6 +76,7 @@ def test_unlock_works_with_baselines_only_and_has_no_replay_ema_rows(lab):
 
 def test_repro_table(lab):
     paths, labels = lab
+    add_offline(paths, labels, "virecax")
     paths.reports.mkdir(exist_ok=True)
     spec = [{"row": "S1, E=1", "config": "s1_e1", "version": 53,
              "paper": {"macro_f1": 0.5, "accuracy": 0.6, "macro_precision": None, "macro_recall": 0.4}}]
@@ -94,6 +96,7 @@ def test_repro_table(lab):
 
 def test_final_outputs_exclude_dummy_runs(lab, monkeypatch):
     paths, labels = lab
+    add_offline(paths, labels, "virecax")
     for strategy, extra in (
         ("s1", {"name": "a_smoke"}),
         ("offline", {}),
@@ -115,7 +118,7 @@ def test_final_outputs_exclude_dummy_runs(lab, monkeypatch):
     expected = ["s1_e1", "s2_e1"]  # replay/EMA (dù thật) không còn trong bảng Option 1
     for split in ("dev", "test"):
         main = pd.read_csv(tables / f"main_virecax_{split}.csv")
-        assert main["config"].tolist() == ["offline20", *expected]
+        assert main["config"].tolist() == ["offline20", "offline", *expected]
         assert pd.isna(main.loc[0, "oscillation_mean"])
         assert figure_names["virecax", split] == expected
     assert not list(tables.glob("ablation_*"))
@@ -139,7 +142,8 @@ def test_invalid_repro_spec_leaves_test_locked(lab, monkeypatch, config, score, 
 
 
 def test_later_dataset_failure_keeps_test_outputs_private(lab):
-    paths, _ = lab
+    paths, labels = lab
+    add_offline(paths, labels, "emscad")
     missing = next(paths.runs.glob('virecax-*/probs/dev_v2.npy'))
     missing.unlink()
 
@@ -152,7 +156,8 @@ def test_later_dataset_failure_keeps_test_outputs_private(lab):
 
 
 def test_unlock_log_failure_keeps_test_outputs_private(lab, monkeypatch):
-    paths, _ = lab
+    paths, labels = lab
+    add_offline(paths, labels, "emscad")
 
     def fail_log(*args):
         raise OSError('cannot write unlock log')

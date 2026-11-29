@@ -57,6 +57,20 @@ def lab(tmp_path):
     return paths, labels
 
 
+# Run offline 100% (1 version) cho mỗi seed, kèm meta.yaml; cần cho mọi lần mở khóa test (C1, C2).
+def add_offline(paths, labels, ds, seeds=(0, 1, 2), train_sec=5.0):
+    y_dev, y_test, k = labels[ds]
+    rng = np.random.default_rng(9)
+    sha = report._sha256(paths.manifests / f"{ds}.json")
+    for seed in seeds:
+        cfg = {"dataset": ds, "strategy": "offline", "learner": "distilbert-cnn", "manifest_sha256": sha}
+        lg = contracts.RunLogger(cfg, seed, root=paths.runs)
+        lg.log_version(0, 5000, True, 0.5, train_sec)
+        lg.save_probs("dev", 0, _probs(rng, y_dev, k, 0.5))
+        lg.save_probs("test", 0, _probs(rng, y_test, k, 0.5))
+        (lg.dir / "meta.yaml").write_text(yaml.safe_dump({"machine": {"system": "Linux", "machine": "x86_64", "processor": "cpu-x"}}))
+
+
 def _guard_test_labels(monkeypatch):
     """Báo lỗi nếu bất kỳ đường nào mở test_labels.parquet."""
     real_read_parquet, real_read_bytes, real_open = pd.read_parquet, Path.read_bytes, Path.open
@@ -163,7 +177,8 @@ def test_report_without_unlock_never_opens_test_labels(lab, monkeypatch):
 
 
 def test_unlock_logs_and_second_unlock_needs_reason(lab):
-    paths, _ = lab
+    paths, labels = lab
+    add_offline(paths, labels, "emscad")
     report.generate(paths, unlock_dataset="emscad", n_boot=50)
     log = (paths.reports / report.UNLOCK_LOG).read_text(encoding="utf-8").splitlines()
     assert len(log) == 1
@@ -183,7 +198,8 @@ def test_unlock_logs_and_second_unlock_needs_reason(lab):
 
 
 def test_plain_report_keeps_unlocked_test_numbers(lab, monkeypatch):
-    paths, _ = lab
+    paths, labels = lab
+    add_offline(paths, labels, "emscad")
     report.generate(paths, unlock_dataset="emscad", n_boot=50)
     before = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
     _guard_test_labels(monkeypatch)
@@ -277,6 +293,7 @@ def test_config_name_and_split_key():
 
 def test_dotted_config_name_survives_second_dataset_unlock(lab):
     paths, labels = lab
+    add_offline(paths, labels, "emscad")
     y_dev, y_test, k = labels["emscad"]
     sha = hashlib.sha256((paths.manifests / "emscad.json").read_bytes()).hexdigest()
     rng = np.random.default_rng(5)
@@ -292,6 +309,7 @@ def test_dotted_config_name_survives_second_dataset_unlock(lab):
     key = "emscad.ema_e5_a0.7.test.macro_f1"
     first = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
     assert key in first
+    add_offline(paths, labels, "virecax")
     report.generate(paths, unlock_dataset="virecax", n_boot=50)  # EMSCAD không tính lại: số test phải được giữ
     second = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
     assert second[key] == first[key]
