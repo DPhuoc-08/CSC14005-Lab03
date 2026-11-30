@@ -1,0 +1,13 @@
+# Registered comparison pairs for the paired-bootstrap difference tables (issue #16, step 3).
+# Registered in reports/registry.csv (id L-X3-pairs) before any real dev number exists.
+# Format: <dataset>: [[a, b], ...]; the table reports metric(a) - metric(b).
+virecax: &pairs
+  - [s2_e1, s1_e1]
+  - [s3_e1, s1_e1]
+  - [s2_e1, s3_e1]
+  - [s2_e5, s1_e5]
+  - [s3_e5, s1_e5]
+  - [s2_e5, s3_e5]
+  - [s2_e1, offline]
+  - [s2_e5, offline]
+emscad: *pairs

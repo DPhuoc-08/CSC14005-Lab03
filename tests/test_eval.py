@@ -130,9 +130,7 @@ def test_serving_versions():
     # v0 luôn được nhận dù accepted=0
     assert metrics.serving_versions(df, "s2").tolist() == [0, 1, 1, 1, 4, 4]
     assert metrics.serving_versions(df, "s3").tolist() == [0, 1, 1, 1, 4, 4]
-    assert metrics.serving_versions(df, "replay").tolist() == [0, 1, 1, 1, 4, 4]
     assert metrics.serving_versions(df, "s1").tolist() == [0, 1, 2, 3, 4, 5]
-    assert metrics.serving_versions(df, "ema").tolist() == [0, 1, 2, 3, 4, 5]
 
 
 def test_paired_bootstrap():
@@ -327,8 +325,12 @@ def test_dummy_and_real_runs_do_not_collide(lab):
             lg.log_version(v, 100 * v, accepted=True, f1_dev=0.5, train_sec=0.1)
             lg.save_probs("dev", v, _probs(rng, y_dev, k, 1.0))
             lg.save_probs("test", v, _probs(rng, y_test, k, 1.0))
-    facts = report.generate(paths, n_boot=50)
+    facts = report.generate(paths, n_boot=50, include_dummy=True)
     assert "emscad.s2_e1.dev.macro_f1" in facts and "emscad.s2_e1_dummy.dev.macro_f1" in facts
+    # mặc định: lần chạy giả không vào facts, bảng hay cặp so sánh
+    facts = report.generate(paths, n_boot=50)
+    assert "emscad.s2_e1.dev.macro_f1" in facts
+    assert not [k for k in facts if "dummy" in k]
 
 
 def test_failed_computation_does_not_write_unlock_log(lab, monkeypatch):

@@ -17,6 +17,7 @@ Quy ước:
 - `mean` của hiệu bootstrap là hiệu quan sát trên toàn bộ tập đánh giá.
 - Cặp so sánh: `reports/comparisons.yaml` (`<ds>: [[a, b], ...]`) nếu có; không thì mọi cặp cấu hình
   cùng dataset và cùng `batch_epochs`.
+- Lần chạy learner: dummy bị bỏ khỏi bảng, hình và facts (trừ khi có --include-dummy).
 - Chạy không có --unlock-test thì số test đã có trong facts.yaml (của dataset đã mở khóa) được giữ nguyên.
 """
 from __future__ import annotations
@@ -342,7 +343,7 @@ def append_unlock_log(log_path: Path, dataset: str, labels_sha: str, run_ids: li
 
 # ---------------------------------------------------------------- điều phối
 def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None = None,
-             n_boot: int = 10_000) -> dict:
+             n_boot: int = 10_000, include_dummy: bool = False) -> dict:
     reports = Path(paths.reports)
     log_path = reports / UNLOCK_LOG
     facts_path = reports / "facts.yaml"
@@ -350,6 +351,8 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         check_unlock_allowed(log_path, unlock_dataset, reason)
 
     runs = load_runs(paths)
+    if not include_dummy:  # lần chạy giả (learner: dummy) không vào bảng, facts hay mở khóa
+        runs = [r for r in runs if r.cfg.get("learner") != "dummy"]
     check_manifests(runs, paths)
     groups = group_runs(runs)
 
@@ -424,12 +427,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--dataset", choices=contracts.DATASETS)
     ap.add_argument("--reason", help="required when the dataset was already unlocked")
     ap.add_argument("--n-boot", type=int, default=10_000)
+    ap.add_argument("--include-dummy", action="store_true", help="also report runs with learner: dummy")
     args = ap.parse_args(argv)
     if args.unlock_test and not args.dataset:
         ap.error("--unlock-test requires --dataset")
     if args.dataset and not args.unlock_test:
         ap.error("--dataset is only used with --unlock-test")
-    generate(Paths(), args.dataset if args.unlock_test else None, args.reason, args.n_boot)
+    generate(Paths(), args.dataset if args.unlock_test else None, args.reason, args.n_boot, args.include_dummy)
     print(f"Wrote {Paths().reports / 'facts.yaml'}", file=sys.stderr)
 
 
