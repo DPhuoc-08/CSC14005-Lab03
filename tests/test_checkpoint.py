@@ -33,7 +33,8 @@ def fake_dir(tmp_path):
     path.mkdir()
     (path / ck.WEIGHTS_FILE).write_bytes(b"weights")
     meta = {**ck.expected_fields(MANIFEST), "seed": 0, "lr": 0.001, "minibatch": 32, "batch_epochs": 5,
-            "f1_dev": 0.5, "train_sec": 1.0, "weights_sha256": hashlib.sha256(b"weights").hexdigest()}
+            "f1_dev": 0.5, "train_sec": 1.0, "weights_sha256": hashlib.sha256(b"weights").hexdigest(),
+            "cache_npy_sha256": "1" * 64, "cache_ids_sha256": "2" * 64}
     (path / ck.META_FILE).write_text(json.dumps(meta), encoding="utf-8")
     return path
 
@@ -80,6 +81,20 @@ def test_wrong_configuration(fake_dir, manifest, key, value):
 @pytest.mark.parametrize("key,value", [("seed", "0"), ("f1_dev", None), ("minibatch", True)])
 def test_missing_or_badly_typed_value(fake_dir, manifest, key, value):
     edit_meta(fake_dir, **{key: value})
+    with pytest.raises(ck.CheckpointError, match=f"`{key}`"):
+        ck.read_meta(fake_dir, manifest)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), -0.1, 1.5])
+def test_f1_dev_must_be_finite_and_in_range(fake_dir, manifest, value):
+    edit_meta(fake_dir, f1_dev=value)
+    with pytest.raises(ck.CheckpointError, match="`f1_dev`"):
+        ck.read_meta(fake_dir, manifest)
+
+
+@pytest.mark.parametrize("key", ["cache_npy_sha256", "cache_ids_sha256"])
+def test_cache_digests_are_required(fake_dir, manifest, key):
+    edit_meta(fake_dir, **{key: None})
     with pytest.raises(ck.CheckpointError, match=f"`{key}`"):
         ck.read_meta(fake_dir, manifest)
 
@@ -202,3 +217,21 @@ def test_load_errors(project, tmp_path):
     ck.save_checkpoint(out, {"x": 1}, ck.read_meta(out), overwrite=True)
     with pytest.raises(ck.CheckpointError, match="Cannot load"):
         ck.load_checkpoint(out, encoder=fake_encoder)
+
+
+@pytest.mark.parametrize("change", ["vectors", "ids"])
+def test_load_rejects_a_different_cache(project, tmp_path, change):
+    out = tmp_path / "v0"
+    ck.create_v0(CONFIG, 0, out)
+    cache = ck.default_cache()
+    if change == "vectors":  # cùng shape, giá trị khác
+        np.save(cache, np.load(cache) + 1.0)
+    else:  # đổi ánh xạ văn bản -> hàng
+        ids = cache.with_name(cache.stem + ".ids.json")
+        entries = json.loads(ids.read_text(encoding="utf-8"))
+        entries[0]["sha1"], entries[1]["sha1"] = entries[1]["sha1"], entries[0]["sha1"]
+        ids.write_text(json.dumps(entries), encoding="utf-8")
+    key = "cache_npy_sha256" if change == "vectors" else "cache_ids_sha256"
+    with pytest.raises(ck.CheckpointError, match=key):
+        ck.load_checkpoint(out, encoder=fake_encoder)
+

@@ -125,7 +125,7 @@ Experiment runs save probabilities, not weights, so the app needs a saved versio
 
 **Output.** `head.pt` holds the head's `state_dict`. `meta.json` records the schema version, label order, encoder and revision, pooling, 512 tokens, 768 dimensions, training settings, seed, dev Macro F1, `batch_epochs` (E for app updates), commit, library versions and SHA-256 of the dataset manifest, cache and weights. Both stay outside Git and the zip.
 
-**Load.** `load_checkpoint(path)` returns `(learner, meta)`: it checks `meta.json` against the committed cache manifest and the weights against their hash, needs a 768-dimension cache, and attaches the frozen encoder for posts outside the cache. `CheckpointError` names what is missing or wrong. Adam starts fresh, as after initial training in the runner; dropout and shuffling restart from the seed, so later updates are not bit-identical to an experiment run.
+**Load.** `load_checkpoint(path)` returns `(learner, meta)`: it checks `meta.json` against the committed cache manifest and the weights against their hash, needs a 768-dimension cache whose `.npy` and `.ids.json` files match the recorded SHA-256, and attaches the frozen encoder for posts outside the cache. `CheckpointError` names what is missing or wrong. Adam starts fresh, as after initial training in the runner; dropout and shuffling restart from the seed, so later updates are not bit-identical to an experiment run.
 
 **Check.** `python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0` loads twice, scores an invented posting and requires identical probabilities. The first run downloads DistilBERT.
 

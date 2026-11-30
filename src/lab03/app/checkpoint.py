@@ -74,7 +74,7 @@ def expected_fields(manifest: dict[str, Any]) -> dict[str, Any]:
 
 # khóa -> kiểu: giá trị mà việc nạp lại và backend (#67) cần đọc
 REQUIRED_VALUES = {"seed": int, "lr": float, "minibatch": int, "batch_epochs": int, "f1_dev": float,
-                   "train_sec": float, "weights_sha256": str}
+                   "train_sec": float, "weights_sha256": str, "cache_npy_sha256": str, "cache_ids_sha256": str}
 
 
 def read_meta(path: str | Path, manifest: Path | None = None) -> dict[str, Any]:
@@ -99,6 +99,9 @@ def read_meta(path: str | Path, manifest: Path | None = None) -> dict[str, Any]:
         value = meta.get(key)
         if not isinstance(value, (int, float) if kind is float else kind) or isinstance(value, bool):
             raise CheckpointError(f"Checkpoint {path}: `{key}` is missing or not a {kind.__name__}")
+    # NaN lọt qua mọi phép so sánh, nên S2 (#67) sẽ quyết định sai nếu nhận giá trị này
+    if not 0.0 <= meta["f1_dev"] <= 1.0:
+        raise CheckpointError(f"Checkpoint {path}: `f1_dev` must be a finite number in [0, 1], got {meta['f1_dev']}")
     if embed.sha256_file(path / WEIGHTS_FILE) != meta["weights_sha256"]:
         raise CheckpointError(f"Checkpoint {path}: {WEIGHTS_FILE} does not match `weights_sha256` in {META_FILE}")
     return meta
@@ -126,8 +129,12 @@ def save_checkpoint(path: str | Path, state: dict[str, Any], meta: dict[str, Any
     return meta
 
 
+def _ids_file(cache: Path) -> Path:
+    return cache.with_name(cache.stem + ".ids.json")
+
+
 def _check_cache(cache: Path) -> None:
-    ids = cache.with_name(cache.stem + ".ids.json")
+    ids = _ids_file(cache)
     for needed in (cache, ids):
         if not needed.is_file():
             raise CheckpointError(f"Embedding cache file not found: {needed}")
@@ -135,6 +142,17 @@ def _check_cache(cache: Path) -> None:
     shape = np.load(cache, mmap_mode="r").shape
     if len(shape) != 2 or shape[1] != DIM:
         raise CheckpointError(f"Embedding cache {cache.name} has shape {shape}, expected (n, {DIM})")
+
+
+def _check_cache_digests(cache: Path, meta: dict[str, Any]) -> None:
+    """Cache và file ids phải đúng là hai file đã dùng khi tạo checkpoint.
+
+    Cache khác cùng shape, hoặc ids bị thay, vẫn nạp được nhưng gán nhầm vector cho văn bản.
+    """
+    for file, key in ((cache, "cache_npy_sha256"), (_ids_file(cache), "cache_ids_sha256")):
+        if embed.sha256_file(file) != meta[key]:
+            raise CheckpointError(f"{file} does not match `{key}` of the checkpoint; "
+                                  "use the cache it was built with, or create the checkpoint again")
 
 
 def load_checkpoint(path: str | Path, cache: str | Path | None = None, encoder: Encoder | None = None,
@@ -148,6 +166,7 @@ def load_checkpoint(path: str | Path, cache: str | Path | None = None, encoder: 
     meta = read_meta(path, manifest)
     cache = Path(cache) if cache else default_cache()
     _check_cache(cache)
+    _check_cache_digests(cache, meta)
     try:
         import torch
         from lab03.learners.transformer import TransformerLearner
@@ -213,6 +232,7 @@ def create_v0(config_path: str | Path, seed: int, out: str | Path, overwrite: bo
         "config": cfg,
         "dataset_manifest_sha256": run.manifest_sha256(DATASET),
         "cache_npy_sha256": cache_sha,
+        "cache_ids_sha256": embed.sha256_file(_ids_file(cache)),
         "commit": environment["commit"],
         "dirty": environment["dirty"],
         "python": environment["python"],
