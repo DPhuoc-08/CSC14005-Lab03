@@ -1,11 +1,14 @@
 """Test đường cấp vector cho tin ngoài cache (issue #65). Không cần torch, trừ test cuối với mô hình tí hon."""
 import hashlib
+import json
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from lab03 import embed
 from lab03.data import virecax
+from lab03.learners import encoder as encoder_module
 from lab03.learners.encoder import FrozenEncoder, InvalidPostError, gather_vectors, post_problem
 
 DIM = 768
@@ -102,6 +105,47 @@ def test_wrong_encoder_output_is_refused(bad):
     with pytest.raises(ValueError):
         gather_vectors([post()], index, matrix, extra, lambda texts: bad)
     assert extra == {}
+
+
+# ---------------------------------------------------------------- lệnh đối chiếu cache
+def run_cli(tmp_path, monkeypatch, cached, fresh):
+    """Chạy `main` trên một tin tổng hợp với cache và encoder giả."""
+    text = post()
+    (tmp_path / "virecax").mkdir()
+    pd.DataFrame({"text": [text]}).to_parquet(tmp_path / "virecax" / "dev.parquet")
+    np.save(tmp_path / "c.npy", cached)
+    (tmp_path / "c.ids.json").write_text(json.dumps([{"sha1": embed.sha1(text)}]), encoding="utf-8")
+    monkeypatch.setattr(encoder_module, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(FrozenEncoder, "from_manifest", lambda *a, **k: lambda texts: fresh)
+    encoder_module.main(["--cache", str(tmp_path / "c.npy")])
+
+
+def row(value=0.0, dtype=np.float32, dim=DIM):
+    out = np.zeros((1, dim), dtype=dtype)
+    out[0, 0] = value
+    return out
+
+
+def test_cli_passes_on_matching_vectors(tmp_path, monkeypatch, capsys):
+    run_cli(tmp_path, monkeypatch, row(1.0), row(1.0))
+    assert "PASS" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("cached, fresh", [
+    (row(np.nan), row()),
+    (row(), row(np.nan)),
+    (row(np.inf), row(np.inf)),
+    (row(), row(-np.inf)),
+    (row(dtype=np.float64), row()),
+    (row(), row(dtype=np.float64)),
+    (row(), row(dim=DIM - 1)),
+    (row(), row(1.0)),  # hữu hạn nhưng lệch quá atol
+])
+def test_cli_fails_on_bad_or_different_vectors(tmp_path, monkeypatch, capsys, cached, fresh):
+    with pytest.raises(SystemExit) as err:
+        run_cli(tmp_path, monkeypatch, cached, fresh)
+    assert str(err.value).startswith("FAIL")  # chuỗi trong SystemExit cho mã thoát 1
+    assert "PASS" not in capsys.readouterr().out
 
 
 # ---------------------------------------------------------------- encoder thật, mô hình tí hon
