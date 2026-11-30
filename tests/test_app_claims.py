@@ -110,6 +110,20 @@ def test_speedup_needs_same_device_metadata(lab):
     assert "different devices" in pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv").loc[0, "time_status"]
 
 
+def test_c1_does_not_compare_timings_with_architecture_only(lab):
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax", strategies=("offline", "s1", "s2"), processor="x86_64")
+    report.generate(paths, n_boot=50)
+    facts = _facts(paths)
+    assert facts["virecax.c1_time.dev.train_sec_offline"]["mean"] == pytest.approx(5.0)
+    assert facts["virecax.c1_time.dev.train_sec_s2_update"]["mean"] == pytest.approx(0.1)
+    assert "virecax.c1_time.dev.speedup" not in facts
+    c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
+    assert pd.isna(c1.loc[0, "speedup"])
+    assert c1.loc[0, "time_status"] == "not comparable: specific device metadata missing for at least one run"
+
+
 @pytest.mark.parametrize("seeds", [(), (0,)])
 def test_unlock_refused_when_offline_evidence_missing(lab, monkeypatch, seeds):
     """Thiếu offline 100% hoặc thiếu seed: không mở nhãn test, không có log, không có bảng test."""
