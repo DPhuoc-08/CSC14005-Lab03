@@ -1,0 +1,10 @@
+# Offline 100% (issue #17, L-E1): cận trên, DistilBERT-CNN trên cache. Tham số theo plan 3b-B, 3b-C.
+# Adam lr 1e-3 và minibatch 32 là mặc định của TransformerLearner. Seed truyền qua --seed (0, 1, 2).
+# Commit cùng một dòng reports/registry.csv TRƯỚC khi chạy bản thật.
+dataset: virecax
+learner: distilbert-cnn
+strategy: offline
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20           # tối đa 20 epoch
+init_patience: 5          # dừng sớm theo loss dev
