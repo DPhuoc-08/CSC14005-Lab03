@@ -105,6 +105,18 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 **Intermediate outputs and predictions.** `snapshot()` returns a CPU copy of the head's `state_dict` (no optimizer), which S2/S3 use to roll back. `restore()` loads it back. `reset_optimizer()` creates a fresh Adam, which the strategies call after the initial training, as the original code does. Predictions are the class probabilities that `RunLogger` saves for dev and test.
 
+## Posts outside the cache: `learners/encoder.py` (Khang, for L-O2a)
+
+The application must score posts that were never embedded. `TransformerLearner(..., encoder=FrozenEncoder.from_manifest())` adds this path; without `encoder` the learner behaves as before and a missing text raises `KeyError`, so experiment runs cannot silently encode on the fly.
+
+**Flow.** `fit` and `predict_proba` take the same raw strings. If any is missing from the cache, `gather_vectors` looks each one up by SHA1: first in the cache, then among vectors encoded earlier in this process, and only the rest go to the encoder, once each. The result keeps the input order.
+
+**Encoder.** `FrozenEncoder` loads the backbone and Hugging Face revision recorded in `manifests/cache_virecax_distilbert.json` on first use, then reuses `embed.prepare_text` and `embed.embed_texts`: 512 tokens, mean over all positions (padding included), 768 float32 values. Output shape, type and finiteness are checked.
+
+**Input rules.** The string must already follow the 21-field template of `data/virecax.py` (K5), with non-empty title and body. Otherwise `InvalidPostError` rejects the whole batch, names positions and reasons but never the text, and nothing is stored. Longer posts are truncated as in training. Only uncached posts are checked.
+
+**Check.** `python -m lab03.learners.encoder --split dev -n 20` re-encodes cached posts and compares them with the cache (absolute tolerance 1e-4); it needs the local data, cache and torch.
+
 ## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
 
 The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.
