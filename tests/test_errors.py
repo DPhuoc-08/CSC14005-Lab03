@@ -76,8 +76,9 @@ def test_mask_text_hides_virecax_contact_fields():
     out = errors.mask_text(post, limit=2000)
     for secret in ("công ty tên bịa", "đường bịa", "chị tên bịa"):
         assert secret not in out
-    assert "tên công ty: <HIDDEN> [SEP]" in out and "người liên hệ: <HIDDEN> [SEP]" in out
-    assert "tiêu đề: tuyển bán hàng" in out and "số điện thoại: [SEP]" in out     # trường trống giữ nguyên
+    assert "tên công ty: <HIDDEN> ;" in out and "người liên hệ: <HIDDEN> ;" in out
+    assert "tiêu đề: tuyển bán hàng" in out and "số điện thoại: ;" in out     # trường trống giữ nguyên
+    assert "[CLS]" not in out and "[SEP]" not in out
 
 
 def test_pick_examples_is_deterministic_and_round_robin():

@@ -35,10 +35,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from lab03 import contracts  # noqa: E402
+from lab03.embed import MAX_LENGTH as MAX_TOKENS  # noqa: E402  (tin dài hơn bị cắt khi mã hóa)
 from lab03.eval import app_claims, metrics, report  # noqa: E402
 from lab03.learners.transformer import ids_path  # noqa: E402
 
-MAX_TOKENS = 512  # tin có n_tokens > 512 bị cắt khi mã hóa (plan 4b)
 DEFAULT_LABELS = {"virecax": ["CLEAN", "WARNING", "SEEDING"], "emscad": ["REAL", "FAKE"]}
 BACKBONE = {"distilbert-cnn": "distilbert", "visobert-lstm": "visobert"}
 # Nhóm lỗi gồm nhiều ô của ma trận, đã đăng ký trong #31: tên -> các cặp (nhãn thật, dự đoán). Ô đơn (ví dụ
@@ -136,6 +136,7 @@ def mask_text(text: str, limit: int = 300) -> str:
     """
     for pattern, repl in _PATTERNS:
         text = pattern.sub(repl, text)
+    text = text.replace("[CLS]", " ").replace("[SEP]", ";")     # dấu của khuôn, không phải nội dung tin
     text = re.sub(r"\s+", " ", text).strip()
     return text if len(text) <= limit else text[:limit].rstrip() + " [...]"
 
