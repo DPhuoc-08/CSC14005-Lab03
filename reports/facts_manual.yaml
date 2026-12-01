@@ -206,6 +206,10 @@ head_dropout_rate:
   value: 0.4
   source: "Original code baseline/models.py (Dropout 0.4 after each of the two dense layers)"
 
+encoder_dropout_rate:
+  value: 0.1
+  source: "config.json of distilbert/distilbert-base-multilingual-cased on Hugging Face (\"dropout\": 0.1), the encoder dropout that the original code leaves on during training (K3, D2)"
+
 adam_betas:
   value: [0.9, 0.999]
   source: "PyTorch defaults for torch.optim.Adam, as in Kingma and Ba (2015)"
