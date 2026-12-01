@@ -206,19 +206,19 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 ## Error analysis: `eval/errors.py` (Khang, for L-A1)
 
-`python -m lab03.eval.errors --dataset <ds> --config <name> --split {dev,test} [--examples N] [--cache DIR]` analyses the errors of one configuration. It reads runs only; it trains nothing.
+`python -m lab03.eval.errors --dataset <ds> --config <name> --split {dev,test} [--examples N] [--cache DIR]` analyses the errors of one configuration. It reads runs only and trains nothing.
 
-**Flow.** It loads the runs of the dataset (same manifest check as `report.py`), picks the config, and for each seed takes the served model after the last batch (`metrics.serving_versions`, the same model as the tables of §V-C). `--config` is a name in `runs/` or `<strategy>@E*` such as `s2@E*`; E* is chosen on dev by `app_claims.choose_e_star`, never on test (plan §3). The confusion matrices of the seeds are summed, so the table counts every prediction of every seed. Dummy runs are refused.
+**Flow.** It loads the runs of the dataset (same manifest check as `report.py`) and, for each seed, takes the served model after the last batch (`metrics.serving_versions`, as in the §V-C tables). `--config` is a name in `runs/` or `<strategy>@E*`, with E* chosen on dev by `app_claims.choose_e_star`, never on test. Confusion matrices of the seeds are summed. Dummy runs are refused.
 
-**Test labels.** For `--split dev` only `dev.parquet` is read. For `--split test` the tool stops unless `reports/test_unlock.log` has an entry for the dataset, then reads labels through `report.read_test_labels`, the single place that opens `test_labels.parquet`. It never unlocks by itself. `--examples` works on dev only.
+**Test labels.** `--split dev` reads only `dev.parquet`. `--split test` stops unless `reports/test_unlock.log` has an entry for the dataset, then reads labels through `report.read_test_labels`. It never unlocks by itself. `--examples` works on dev only.
 
-**Outputs** (`<stem>` = `<ds>_<config>_<split>`): `reports/tables/errors_cm_<stem>.csv` (counts; rows are true labels, columns are predictions), `errors_cm_norm_<stem>.csv` (each row sums to 1), `errors_types_<stem>.csv`, `errors_length_<stem>.csv`, and `reports/figures/errors_cm_<stem>.png` (counts and row-normalised side by side).
+**Outputs** (`<stem>` = `<ds>_<config>_<split>`): `reports/tables/errors_cm_<stem>.csv` (counts; rows are true labels), `errors_cm_norm_<stem>.csv` (rows sum to 1), `errors_types_<stem>.csv`, `errors_length_<stem>.csv` and `reports/figures/errors_cm_<stem>.png`.
 
-**Error types.** Every off-diagonal cell is a type (`WARNING->CLEAN`, `FAKE->REAL`, ...) with its count, its share of all errors and its rate within the true class. For ViReCAX two groups are added: `SEEDING<->WARNING` (both directions) and `abnormal->CLEAN` (WARNING or SEEDING predicted CLEAN, the common error named in the paper, p. 21).
+**Error types.** Each off-diagonal cell is a type (`WARNING->CLEAN`, `FAKE->REAL`, ...) with its count, share of all errors and rate within the true class. ViReCAX adds `SEEDING<->WARNING` and `abnormal->CLEAN` (the common error of the paper, p. 21).
 
-**Length groups.** A post is truncated if its `n_tokens` in `cache/<ds>_<bb>.ids.json` (from #28) is above 512. The backbone follows the learner (`distilbert-cnn` uses `distilbert`, `visobert-lstm` uses `visobert`). The table gives posts, predictions (posts times seeds), errors and error rate for each group. Without the cache the table is skipped and the tool says so.
+**Length groups.** A post is truncated if its `n_tokens` in `cache/<ds>_<bb>.ids.json` exceeds 512; the backbone follows the learner. The table gives posts, predictions, errors and error rate per group, and is skipped, with a message, without the cache.
 
-**Examples.** `pick_examples` is deterministic: it goes round-robin over error types (the largest first). Inside a type it prefers posts wrong in more seeds, then higher confidence in the wrong class. The type of a post is its true label and the wrong class most often predicted over the seeds that got it wrong. `mask_text` hides the ViReCAX contact fields (company name, address, phone, contact person), emails, URLs, phone numbers and long digit strings, then cuts to 300 characters. It cannot hide names or addresses written in free text, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/`, which is in `.gitignore`.
+**Examples.** `pick_examples` is deterministic: round-robin over error types, largest first; inside a type, posts wrong in more seeds, then higher confidence in the wrong class. `mask_text` hides the ViReCAX contact fields, emails, URLs, phone numbers and long digit strings, then cuts to 300 characters. It cannot hide names or addresses in free text, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/` (in `.gitignore`).
 
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
