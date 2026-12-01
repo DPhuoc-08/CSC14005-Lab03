@@ -62,6 +62,9 @@ def _find(by_name: dict, strategy: str, epochs: int | None = None) -> str | None
     return name if name in _registered_groups(by_name) else None
 
 
+GENERIC_CPU = {"", "unknown", "generic", "x86_64", "amd64", "x64", "i386", "i686", "arm", "arm64", "aarch64"}
+
+
 def _device_ids(runs) -> list[str | None]:
     """Mỗi run một mô tả thiết bị từ meta.yaml nếu có thông tin bộ xử lý cụ thể."""
     out = []
@@ -71,7 +74,7 @@ def _device_ids(runs) -> list[str | None]:
         system = str(m.get("system") or "").strip()
         machine = str(m.get("machine") or "").strip()
         processor = str(m.get("processor") or "").strip()
-        if processor.casefold() in {"", "unknown", "generic", machine.casefold()}:
+        if processor.casefold() in GENERIC_CPU | {machine.casefold()}:
             out.append(None)
             continue
         out.append(" ".join(part for part in (system, machine, processor) if part))
