@@ -1,5 +1,7 @@
 # Registered comparison pairs for the paired-bootstrap difference tables (issue #16, step 3).
-# Registered in reports/registry.csv (id L-X3-pairs) before any real dev number exists.
+# Registered in reports/registry.csv (id L-X3-pairs) on 2026-11-30: a list fixed after the per-version dev F1 of #76/#17 were
+# published (2026-11-29) and before any test number or table exists. Not a pre-dev registration.
+# S2 vs offline 100% is not here: claim C1 (registry row C1, margin 0.02) is the only rule that reads that comparison.
 # Format: <dataset>: [[a, b], ...]; the table reports metric(a) - metric(b).
 virecax: &pairs
   - [s2_e1, s1_e1]
@@ -8,6 +10,4 @@ virecax: &pairs
   - [s2_e5, s1_e5]
   - [s3_e5, s1_e5]
   - [s2_e5, s3_e5]
-  - [s2_e1, offline]
-  - [s2_e5, offline]
 emscad: *pairs

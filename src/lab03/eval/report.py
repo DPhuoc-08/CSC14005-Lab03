@@ -355,6 +355,10 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         runs = [r for r in runs if r.cfg.get("learner") != "dummy"]
     check_manifests(runs, paths)
     groups = group_runs(runs)
+    if unlock_dataset is not None and unlock_dataset not in groups:
+        # Không có run hợp lệ thì không được báo thành công: không mở nhãn test, không ghi log.
+        raise SystemExit(f"No valid runs for {unlock_dataset}; refusing to unlock test labels "
+                         f"(dummy runs are excluded unless --include-dummy)")
 
     old = yaml.safe_load(facts_path.read_text(encoding="utf-8")) if facts_path.exists() else {}
     old = old or {}
@@ -409,6 +413,8 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         if key == "_meta":
             continue
         ds, _, split = split_key(key)
+        if not include_dummy and "dummy" in key:  # facts cũ của lần chạy giả (kể cả cặp có vế dummy)
+            continue
         if split == "test" and unlocked.get(ds) and ds != unlock_dataset and key not in facts:
             facts[key] = val
 
