@@ -235,7 +235,7 @@ src/lab03/
                       final_tables.py (final tables, test unlock), app_claims.py (C1, C2 tables),
                       triage.py (C2), check_numbers.py, errors.py (error analysis)
   app/                service.py (AppService contract), fake.py (deterministic fake service),
-                      moderation.py + ui.py (Gradio app)
+                      moderation.py + ui.py (Gradio app), checkpoint.py (v0 checkpoint loader)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
 configs/              one YAML per experiment, committed before running
 streams/              stream splits (ids only)
