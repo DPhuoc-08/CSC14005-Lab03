@@ -170,6 +170,32 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 **Limits.** The heading check cannot tell a real section title from a line that merely starts with the same word. The PII check can miss unusual formats and cannot see text inside images or binary files. Tests build fake zips and PDFs, and assemble fake phone and e-mail strings at run time so the scanner does not flag its own source.
 
+## Moderation app: `app/moderation.py`, `app/ui.py` (Phước, #68)
+
+**Flow.** `python -m lab03.app.ui` builds an `AppService` (#66). `--fake` gives `FakeAppService`. `--checkpoint PATH` calls `lab03.app.backend.create_service(checkpoint=PATH)` (#67). Real mode stops with a clear error if the checkpoint or the backend module is missing, and never falls back to the fake. `ui.build_ui` lays out three tabs and wires each button to one method of `Moderation`. Gradio is imported only there, so `tests/test_app_ui.py` needs no browser.
+
+**Inputs and outputs.** The Score tab is a form with the 21 ViReCAX fields. Validation rules:
+- title and body are required;
+- each field has at most 10,000 characters;
+- the numeric minimum salary or age must not exceed the maximum.
+
+A CSV with the same field names is validated row by row and scored in one call. Fields are joined by `virecax.build_text`, which uses the same `join_fields` template as `_read_split` (K5); a test checks that it reproduces the exported text. The post id is `post-` plus 10 hex digits of SHA-1 of that text, so resubmitting a posting does not duplicate it.
+
+**Design.** `Moderation` keeps only display state:
+- the last queue;
+- posts labelled in this session, so a label can be corrected after the post leaves the queue;
+- the last batch progress;
+- an action log that separates automatic S2 decisions from manual rollbacks.
+
+Each contract error code maps to a fixed message.
+
+**Training and inference.** The UI never trains. When a `LabelReceipt` reports `ready_for_update`, it calls `maybe_update()` at once and shows the outcome. "Run S2 update" retries after `service_unavailable`.
+
+**Outputs.** The app shows:
+- the three probabilities, the risk score and the served version;
+- the risk-sorted queue;
+- a version table with dev Macro F1 and status. Only accepted versions that are not served can be restored.
+
 ## Upstream evidence script (Đạt)
 
 `scripts/upstream_evidence.py` reads the original ViReCAX results at commit `223137a` and prints a Markdown report. It downloads public CSV logs and version-1 JSON records or reads them from `--checkout`, which must point to the pinned revision. It reads the local ViSoBERT cache manifest for the pooler seed and checksum.

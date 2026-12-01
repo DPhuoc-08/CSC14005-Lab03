@@ -1,0 +1,10 @@
+batch_epochs: 1
+batch_size: 128
+dataset: virecax
+init_epochs: 20
+init_frac: 0.2
+init_patience: 5
+learner: distilbert-cnn
+manifest_sha256: d686ec60a7e349feb3d02f173519a483f2359b8a417bd6b4b065f04ebf0c4134
+seed: 1
+strategy: s1

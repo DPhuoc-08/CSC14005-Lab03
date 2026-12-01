@@ -7,12 +7,14 @@ Ghép: Splits.load → Stream.load(streams/<ds>_seed<k>.json) → learner theo `
   đọc khóa này để từ chối lần chạy có dữ liệu cũ). Đổi manifest thì đổi `run_id`.
 - `meta.yaml` ghi commit, phiên bản Python và thư viện, máy: các trường này đổi theo môi trường nên KHÔNG nằm trong
   `config.yaml`, để cùng cấu hình + seed thì cùng `run_id`.
+- `meta.yaml` có thêm `machine.cpu_model` (tên CPU thật) và `machine.cpu_count` để bảng C1 kiểm cùng thiết bị (#69).
 - Seed đặt cho `random`, `numpy`, `torch` (K4). Không đọc `test_labels.parquet`.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import platform
 import random
 import subprocess
@@ -64,6 +66,35 @@ def manifest_sha256(dataset: str) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str | None:
+    """Tên CPU thật (C1 cần biết hai nhóm run chạy cùng loại CPU, #69/#84); None nếu không đọc được.
+
+    `platform.processor()` trên Linux/Kaggle chỉ trả `x86_64`, trên macOS trả `arm`, nên không đủ.
+    Linux: dòng `model name` đầu tiên của /proc/cpuinfo. macOS: `sysctl machdep.cpu.brand_string`.
+    Windows: `platform.processor()` đã là tên cụ thể (ví dụ `Intel64 Family 6 ...`).
+    """
+    system = platform.system()
+    if system == "Linux":
+        try:
+            for line in cpuinfo.read_text(encoding="utf-8", errors="replace").splitlines():
+                key, _, value = line.partition(":")
+                if key.strip() == "model name" and value.strip():
+                    return " ".join(value.split())
+        except OSError:
+            return None
+        return None
+    if system == "Darwin":
+        try:
+            out = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], check=True,
+                                 capture_output=True, text=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+        return out or None
+    if system == "Windows":
+        return platform.processor() or None
+    return None
+
+
 def run_meta() -> dict[str, Any]:
     def version(lib: str) -> str | None:
         try:
@@ -79,7 +110,8 @@ def run_meta() -> dict[str, Any]:
         commit, dirty = "unknown", None
     return {"commit": commit, "dirty": dirty, "python": platform.python_version(),
             "libraries": {lib: version(lib) for lib in LIBRARIES},
-            "machine": {"system": platform.system(), "machine": platform.machine(), "processor": platform.processor()}}
+            "machine": {"system": platform.system(), "machine": platform.machine(), "processor": platform.processor(),
+                        "cpu_model": cpu_model(), "cpu_count": os.cpu_count()}}
 
 
 def run(config_path: Path, seed: int, overwrite: bool = False) -> Path:
