@@ -35,10 +35,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 from lab03 import contracts  # noqa: E402
+from lab03.embed import MAX_LENGTH as MAX_TOKENS  # noqa: E402  (tin dài hơn bị cắt khi mã hóa)
 from lab03.eval import app_claims, metrics, report  # noqa: E402
 from lab03.learners.transformer import ids_path  # noqa: E402
 
-MAX_TOKENS = 512  # tin có n_tokens > 512 bị cắt khi mã hóa (plan 4b)
 DEFAULT_LABELS = {"virecax": ["CLEAN", "WARNING", "SEEDING"], "emscad": ["REAL", "FAKE"]}
 BACKBONE = {"distilbert-cnn": "distilbert", "visobert-lstm": "visobert"}
 # Nhóm lỗi gồm nhiều ô của ma trận, đã đăng ký trong #31: tên -> các cặp (nhãn thật, dự đoán). Ô đơn (ví dụ
@@ -117,21 +117,26 @@ def length_table(wrong: np.ndarray, n_tokens: np.ndarray, max_tokens: int = MAX_
 
 # ---------------------------------------------------------------- che thông tin
 _PATTERNS = [
+    # Trường liên hệ của khuôn ViReCAX (`virecax.join_fields`): giá trị nằm giữa "<tên trường>: " và " [SEP]".
+    (re.compile(r"((?:tên công ty|địa chỉ|số điện thoại|người liên hệ): )(?!\s*\[SEP\]).+?(?= \[SEP\])"),
+     r"\1<HIDDEN>"),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "<EMAIL>"),
-    (re.compile(r"https?://\S+|www\.\S+"), "<URL>"),
-    (re.compile(r"(?<!\w)(?:\+?84|0)(?:[\s.-]?\d){8,10}(?!\d)"), "<PHONE>"),
+    (re.compile(r"https?://\S+|www\.\S+|\b(?:zalo\.me|fb\.com|fb\.me|m\.me|t\.me|facebook\.com|bit\.ly)/\S+"), "<URL>"),
+    (re.compile(r"(?<!\w)(?:\+?84|\(?0)(?:[\s.()-]{0,3}\d){8,10}(?!\d)"), "<PHONE>"),
     (re.compile(r"\b\d{9,}\b"), "<NUMBER>"),
 ]
 
 
 def mask_text(text: str, limit: int = 300) -> str:
-    """Che email, URL, số điện thoại và dãy số dài rồi cắt `limit` ký tự đầu.
+    """Che các trường liên hệ của ViReCAX, email, URL, số điện thoại và dãy số dài rồi cắt `limit` ký tự đầu.
 
-    Chỉ che được các mẫu có dạng cố định. Tên người và địa chỉ KHÔNG che tự động được: người chọn ví dụ phải
+    Chỉ che được các mẫu có dạng cố định. Tên người và địa chỉ viết trong tiêu đề, mô tả,
+    quyền lợi... KHÔNG che tự động được: người chọn ví dụ phải
     đọc lại từng đoạn trước khi đưa vào báo cáo (issue #31 bước 4).
     """
     for pattern, repl in _PATTERNS:
         text = pattern.sub(repl, text)
+    text = text.replace("[CLS]", " ").replace("[SEP]", ";")     # dấu của khuôn, không phải nội dung tin
     text = re.sub(r"\s+", " ", text).strip()
     return text if len(text) <= limit else text[:limit].rstrip() + " [...]"
 
@@ -199,7 +204,8 @@ def resolve_config(config: str, dataset: str, by_name: dict, y_dev: np.ndarray) 
     table_dev = {}
     for name, members in registered.items():
         f1s = [metrics.scores(y_dev, _served_probs(r, "dev")[0])["macro_f1"] for r in members]
-        table_dev[name] = {"macro_f1": {"mean": float(np.mean(f1s))}}
+        # làm tròn 4 chữ số như `report.aggregate`, để E* ở đây trùng `_meta.e_star` của facts.yaml cả khi sát nút
+        table_dev[name] = {"macro_f1": {"mean": round(float(np.mean(f1s)), 4)}}
     e_star = app_claims.choose_e_star(table_dev, by_name)
     if e_star is None:
         raise ErrorsInputError(f"{dataset}: cannot choose E* on dev: no registered S1-S3 baseline runs")
@@ -344,8 +350,8 @@ def write_examples(paths: report.Paths, dataset: str, name: str, y: np.ndarray, 
     cls, conf = wrong_class(probs, wrong)
     lines = [f"# Error examples (dev): {dataset} / {name}",
              "",
-             "LOCAL ONLY. Do not commit this folder (`.gitignore`). Emails, URLs, phone numbers and long numbers are masked",
-             "automatically; names and addresses are NOT. Read every excerpt and mask the rest by hand before quoting.",
+             "LOCAL ONLY. Do not commit this folder (`.gitignore`). The ViReCAX contact fields, emails, URLs, phone numbers and",
+             "long numbers are masked automatically; names and addresses in free text are NOT. Read every excerpt before quoting.",
              ""]
     for rank, i in enumerate(picks, 1):
         lines += [f"## {rank}. {names[int(y[i])]} -> {names[int(cls[i])]}",

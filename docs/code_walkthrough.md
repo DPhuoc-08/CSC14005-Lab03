@@ -208,7 +208,7 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 `python -m lab03.eval.errors --dataset <ds> --config <name> --split {dev,test} [--examples N] [--cache DIR]` analyses the errors of one configuration. It reads runs only and trains nothing.
 
-**Flow.** It loads the runs of the dataset (same manifest check as `report.py`) and, for each seed, takes the served model after the last batch (`metrics.serving_versions`, as in the §V-C tables). `--config` is a name in `runs/` or `<strategy>@E*`, with E* chosen on dev by `app_claims.choose_e_star`, never on test. Confusion matrices of the seeds are summed. Dummy runs are refused.
+**Flow.** It loads the runs of the dataset (same manifest check as `report.py`) and, for each seed, takes the served model after the last batch (`metrics.serving_versions`, as in the §V-C tables). `--config` is a name in `runs/` or `<strategy>@E*`, with E* chosen on dev by `app_claims.choose_e_star`, never on test. A prediction is the argmax of the saved probabilities; confusion matrices of the seeds are summed. Dummy runs are refused.
 
 **Test labels.** `--split dev` reads only `dev.parquet`. `--split test` stops unless `reports/test_unlock.log` has an entry for the dataset, then reads labels through `report.read_test_labels`. It never unlocks by itself. `--examples` works on dev only.
 
@@ -218,7 +218,7 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 **Length groups.** A post is truncated if its `n_tokens` in `cache/<ds>_<bb>.ids.json` exceeds 512; the backbone follows the learner. The table gives posts, predictions, errors and error rate per group, and is skipped, with a message, without the cache.
 
-**Examples.** `pick_examples` is deterministic: round-robin over error types, largest first; inside a type, posts wrong in more seeds, then higher confidence in the wrong class. `mask_text` hides emails, URLs, phone numbers and long digit strings and cuts to 300 characters. It cannot hide names or addresses, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/` (in `.gitignore`).
+**Examples.** `pick_examples` is deterministic: round-robin over error types, largest first; inside a type, posts wrong in more seeds, then higher confidence in the wrong class. `mask_text` hides the ViReCAX contact fields, emails, URLs, phone numbers and long digit strings, then cuts to 300 characters. It cannot hide names or addresses in free text, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/` (in `.gitignore`).
 
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
