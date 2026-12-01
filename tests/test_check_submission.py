@@ -199,3 +199,36 @@ def test_valid_external_pdf_does_not_mask_different_packaged_pdf(tmp_path):
     checks = by_id(cs.run_checks(z, supplied, None, "07"))
     assert checks["zip_layout"]["status"] == "FAIL"
     assert "differs from --pdf" in checks["zip_layout"]["detail"]
+
+
+# Mẫu "người liên hệ: " (G-09): chỉ tên không che mới bị báo.
+@pytest.mark.parametrize("text,kinds", [
+    ("người liên hệ: " + "Nguyễn Văn A", ["contact"]),
+    ("Người liên hệ:Trần B", ["contact"]),
+    ("người liên hệ: <XXX> [SEP] số lượng tuyển: 3", []),
+    ("người liên hệ: [SEP] số lượng tuyển: 3", []),
+    ("người liên hệ: \nsố lượng tuyển: 3", []),
+    ("người liên hệ: ", []),
+    ("người liên hệ: XXX", []),
+    ("người liên hệ: ***", []),
+    ("người liên hệ: value-10 [SEP] năm sinh:", []),       # dữ liệu tổng hợp của test
+    ("| người liên hệ | contact_name |", []),              # tên cột trong README, không có dấu hai chấm
+])
+def test_pii_contact_name(text, kinds):
+    assert [k for k, _ in cs.find_pii(text)] == kinds
+
+
+def test_pii_contact_name_is_masked_in_detail():
+    c = cs.check_pii({"zip:code/a.md": "người liên hệ: " + "Nguyễn Văn A"})
+    assert c["status"] == "FAIL" and "contact" in c["detail"] and "Nguyễn" not in c["detail"]
+
+
+def test_forbidden_weights_and_local_examples():
+    ok = ["code/src/lab03/app/checkpoint.py", "code/docs/checkpoints.md", "code/reports/registry.csv"]
+    assert cs.check_forbidden(ok)["status"] == "PASS"
+    bad_names = ["code/checkpoints/virecax-distilbert-cnn-s0/head.pt", "code/x/model.safetensors", "code/w.bin",
+                 "code/app_state/queue.json", "code/reports/examples_local/ex.md"]
+    bad = cs.check_forbidden(ok + bad_names)
+    assert bad["status"] == "FAIL"
+    for name in bad_names:
+        assert name in bad["detail"]
