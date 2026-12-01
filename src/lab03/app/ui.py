@@ -53,7 +53,10 @@ def create_service(*, fake: bool, checkpoint: str | Path | None, threshold: int 
             raise
         raise LaunchError(f"The real backend ({BACKEND_MODULE}, #67) is not installed in this checkout. "
                           "Use --fake until it is merged.") from None
-    return backend.create_service(checkpoint=path)
+    try:
+        return backend.create_service(checkpoint=path)
+    except (RuntimeError, OSError, ValueError) as error:  # gồm CheckpointError của #73 (RuntimeError)
+        raise LaunchError(f"Cannot start the real backend: {error}") from error
 
 
 def build_ui(moderation: Moderation):

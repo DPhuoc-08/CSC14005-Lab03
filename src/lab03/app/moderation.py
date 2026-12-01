@@ -89,7 +89,10 @@ def validate_posting(fields: Mapping[str, object]) -> dict[str, str]:
     if unknown:
         raise ValueError(f"Unknown fields: {', '.join(unknown)}")
     clean = {k: ("" if v is None else str(v)).strip() for k, v in fields.items()}
-    problems = [f"{CAPTIONS[k]} ({k}) is required" for k in REQUIRED_FIELDS if not clean.get(k)]
+    # Kiểm trường bắt buộc SAU chuẩn hóa K5 (cùng preprocess_value mà build_text dùng): "<b></b>" là rỗng.
+    problems = [f"{CAPTIONS[k]} ({k}) is required" if not clean.get(k) else
+                f"{CAPTIONS[k]} ({k}) is empty after normalisation (HTML, emoji and spaces removed)"
+                for k in REQUIRED_FIELDS if not virecax.preprocess_value(clean.get(k))]
     problems += [f"{CAPTIONS[k]} ({k}) is longer than {MAX_FIELD_CHARS} characters"
                  for k, v in clean.items() if len(v) > MAX_FIELD_CHARS]
     for low, high in NUMERIC_PAIRS:
@@ -158,15 +161,30 @@ class Moderation:
         except (ValueError, ServiceError) as error:
             return error_message(error), {}
         self._record("score", "form", f"{scored.post_id} risk {scored.risk:.3f} by v{scored.model_version}")
+        queued, _ = self._queue_state([scored.post_id])
+        where = ("Open the queue to check its status." if queued is None else
+                 "It is now in the queue." if queued else
+                 "It already has a confirmed label, so it is not queued again.")
         return (f"Posting `{scored.post_id}` · predicted **{scored.predicted}** · risk score "
                 f"P(WARNING) + P(SEEDING) = **{scored.risk:.3f}** · scored by **v{scored.model_version}**. "
-                "It is now in the queue.", dict(zip(LABELS, scored.probs)))
+                + where, dict(zip(LABELS, scored.probs)))
+
+    def _queue_state(self, post_ids: Sequence[str]) -> tuple[int | None, int | None]:
+        """(số tin đang trong hàng đợi, số tin đã có nhãn nên không vào lại); None nếu không đọc được hàng đợi.
+
+        Hợp đồng #66: tin đã có nhãn vẫn được chấm nhưng không vào lại hàng đợi, nên phải hỏi service."""
+        try:
+            in_queue = {s.post_id for s in self.service.queue()}
+        except ServiceError:
+            return None, None
+        queued = sum(pid in in_queue for pid in post_ids)
+        return queued, len(post_ids) - queued
 
     def score_rows(self, rows: Sequence[Mapping[str, object]], source: str) -> str:
         """Chấm một lô tin (CSV hoặc tin minh họa). Kiểm hết trước, rồi gọi service một lần."""
         posts, problems = [], []
         for i, row in enumerate(rows, start=1):
-            row = {k: v for k, v in row.items() if k is not None}
+            row = dict(row)
             given_id = str(row.pop("post_id", "") or "").strip()
             try:
                 text = virecax.build_text(validate_posting(row))
@@ -183,7 +201,10 @@ class Moderation:
         except ServiceError as error:
             return error_message(error)
         self._record("score", source, f"{len(scored)} postings by v{scored[0].model_version}")
-        return f"Scored {len(scored)} postings from {source} with v{scored[0].model_version}. They are in the queue."
+        queued, labelled = self._queue_state([s.post_id for s in scored])
+        status = ("Open the queue to check their status." if queued is None else
+                  f"{queued} in the queue" + (f", {labelled} already labelled and not queued again." if labelled else "."))
+        return f"Scored {len(scored)} postings from {source} with v{scored[0].model_version}. {status}"
 
     def score_csv(self, path: str | Path | None) -> str:
         if not path:
@@ -192,12 +213,26 @@ class Moderation:
             content = Path(path).read_text(encoding="utf-8-sig")
         except (OSError, UnicodeDecodeError) as error:
             return f"Error: cannot read the CSV file ({error})."
-        reader = csv.DictReader(io.StringIO(content))
-        unknown = sorted(set(reader.fieldnames or ()) - set(RAW_NAMES) - {"post_id"})
+        try:
+            records = [r for r in csv.reader(io.StringIO(content)) if r]  # bỏ dòng trống hoàn toàn
+        except csv.Error as error:
+            return f"Error: the CSV file is malformed ({error}). Nothing was scored."
+        if not records:
+            return "Error: the CSV file is empty."
+        header, rows = [h.strip() for h in records[0]], records[1:]
+        duplicated = sorted({h for h in header if header.count(h) > 1})
+        if duplicated:
+            return f"Error: duplicated CSV columns {', '.join(duplicated)}. Nothing was scored."
+        unknown = sorted(set(header) - set(RAW_NAMES) - {"post_id"})
         if unknown:
             return ("Error: unknown CSV columns " + ", ".join(unknown) +
                     ". Use the ViReCAX raw field names (title, body, …) and an optional post_id.")
-        return self.score_rows(list(reader), "CSV")
+        ragged = [i for i, r in enumerate(rows, start=1) if len(r) != len(header)]
+        if ragged:
+            shown = ", ".join(map(str, ragged[:5])) + (" …" if len(ragged) > 5 else "")
+            return (f"Error: data row(s) {shown} do not have {len(header)} cells like the header. "
+                    "Nothing was scored.")
+        return self.score_rows([dict(zip(header, r)) for r in rows], "CSV")
 
     def score_demo(self) -> str:
         return self.score_rows(DEMO_POSTINGS, "synthetic demo postings")

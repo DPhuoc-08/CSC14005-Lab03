@@ -2,6 +2,8 @@
 
 Mọi tin là tổng hợp. Test logic không cần Gradio; test dựng trang bị bỏ qua nếu chưa cài requirements-app.txt.
 """
+import csv
+import re
 from pathlib import Path
 
 import pytest
@@ -187,3 +189,59 @@ def test_build_ui_smoke():
     pytest.importorskip("gradio", reason="gradio is not installed (requirements-app.txt)")
     demo = ui.build_ui(_app())
     assert demo.title == "ViReCAX moderation queue"
+
+
+# ---------------------------------------------------------------- review #78 (Đạt 29/11, Hiệp 01/12)
+def test_fields_empty_after_k5_normalisation_are_rejected(tmp_path):
+    app = _app()
+    msg, probs = app.score_posting({"title": "<b></b>", "body": "Apply now"})
+    assert "empty after normalisation" in msg and probs == {} and app.service.queue() == []
+    path = tmp_path / "empty.csv"
+    path.write_text("title,body\n<b></b>,<i></i>\n🔥,Apply\n", encoding="utf-8")
+    msg = app.score_csv(path)
+    assert msg.startswith("Nothing was scored") and "row 1" in msg and "row 2" in msg
+    assert app.service.queue() == []
+
+
+@pytest.mark.parametrize("content,match", [
+    ("title,title,body\nA,B,C\n", "duplicated CSV columns title"),
+    ("title,body\nOriginal,Apply,discarded\n", "row\\(s\\) 1 do not have 2 cells"),
+    ("title,body\nOnly title\n", "row\\(s\\) 1 do not have 2 cells"),
+    ("", "empty"),
+])
+def test_malformed_csv_changes_nothing(tmp_path, content, match):
+    app = _app()
+    app.score_posting(POSTING)
+    before = app.service.queue()
+    path = tmp_path / "bad.csv"
+    path.write_text(content, encoding="utf-8")
+    msg = app.score_csv(path)
+    assert msg.startswith("Error") and re.search(match, msg)
+    assert app.service.queue() == before
+
+
+def test_rescoring_a_labelled_post_reports_real_status(tmp_path):
+    app = _app(threshold=5)
+    app.score_posting(POSTING)
+    app.queue_rows()
+    app.label(app.queue_ids()[0], "CLEAN")
+    msg, _ = app.score_posting(POSTING)
+    assert "not queued again" in msg and "now in the queue" not in msg and app.service.queue() == []
+    path = tmp_path / "again.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:  # mô tả mẫu có dấu phẩy: phải có ngoặc kép
+        csv.writer(handle).writerows([["title", "body"], [POSTING["title"], POSTING["body"]], ["Mới", "Tin khác"]])
+    assert "1 in the queue, 1 already labelled and not queued again." in app.score_csv(path)
+
+
+def test_backend_errors_become_launch_errors(tmp_path, monkeypatch):
+    class CheckpointError(RuntimeError):  # như lab03.app.checkpoint của #73
+        pass
+
+    class Backend:
+        @staticmethod
+        def create_service(*, checkpoint):
+            raise CheckpointError("meta.json is missing")
+
+    monkeypatch.setattr(ui.importlib, "import_module", lambda name: Backend)
+    with pytest.raises(ui.LaunchError, match="meta.json is missing"):
+        ui.create_service(fake=False, checkpoint=tmp_path, threshold=None)

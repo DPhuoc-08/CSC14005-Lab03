@@ -195,7 +195,7 @@ def test_invalid_source_data_is_rejected_before_export(original_csvs, data_roots
     frame.to_csv(raw / "test.csv", index=False)
     if case == "duplicate_header":
         path = raw / "test.csv"
-        path.write_text(path.read_text().replace("title,", "label,", 1), encoding="utf-8")
+        path.write_text(path.read_text(encoding="utf-8").replace("title,", "label,", 1), encoding="utf-8")
     with pytest.raises(ValueError, match=match):
         build(raw)
     assert not data_roots[0].exists()
