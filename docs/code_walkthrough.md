@@ -105,6 +105,18 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 **Intermediate outputs and predictions.** `snapshot()` returns a CPU copy of the head's `state_dict` (no optimizer), which S2/S3 use to roll back. `restore()` loads it back. `reset_optimizer()` creates a fresh Adam, which the strategies call after the initial training, as the original code does. Predictions are the class probabilities that `RunLogger` saves for dev and test.
 
+## Posts outside the cache: `learners/encoder.py` (Khang, for L-O2a)
+
+The application must score posts that were never embedded. `TransformerLearner(..., encoder=FrozenEncoder.from_manifest())` adds this path; without `encoder` the learner behaves as before and a missing text raises `KeyError`, so experiment runs cannot silently encode on the fly.
+
+**Flow.** `fit` and `predict_proba` take the same raw strings. If any is missing from the cache, `gather_vectors` looks each one up by SHA1: first in the cache, then among vectors encoded earlier in this process, and only the rest go to the encoder, once each. The result keeps the input order.
+
+**Encoder.** `FrozenEncoder` loads the backbone and Hugging Face revision recorded in `manifests/cache_virecax_distilbert.json` on first use, then reuses `embed.prepare_text` and `embed.embed_texts`: 512 tokens, mean over all positions (padding included), 768 float32 values. Output shape, type and finiteness are checked.
+
+**Input rules.** The string must already follow the 21-field template of `data/virecax.py` (K5), with non-empty title and body. Otherwise `InvalidPostError` rejects the whole batch, names positions and reasons but never the text, and nothing is stored. Longer posts are truncated as in training. Only uncached posts are checked.
+
+**Check.** `python -m lab03.learners.encoder --split dev -n 20` re-encodes cached posts and compares them with the cache (absolute tolerance 1e-4); it needs the local data, cache and torch.
+
 ## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
 
 The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.
@@ -140,7 +152,7 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 **App claims C1 and C2: `eval/app_claims.py`** (issue #16 steps 8–9, #69). Registered beforehand as rows `C1`, `C2` of `reports/registry.csv`. `choose_e_star` picks E* ∈ {1, 5} on **dev** (mean F1 of the served model after the last batch over the registered DistilBERT-CNN S1, S2, S3 configurations and seeds; a tie goes to 5), also when the table is for test. C1 (`c1_<ds>_<split>`): `train_sec` of offline 100% (its only version) against the mean `train_sec` per S2 update at E*, the device read from `runs/*/meta.yaml`, and the Macro F1 difference S2 at E* minus offline 100% (served model after the last batch) with a paired-bootstrap CI. C2 (`c2_<ds>_<split>` and figure): recall of abnormal posts at the top 10/20/30% by risk order against arrival order, using `eval/triage.py` on the final probabilities of S2 at E*. Datasets without an S2 run at E* or without an offline 100% run get no C1/C2. Facts: `<ds>.c1_time.<split>.{train_sec_offline,train_sec_s2_update,speedup}`, `<ds>.c1_s2_vs_offline.<split>.diff_macro_f1`, `<ds>.c2_top<k>.<split>.{recall_risk,recall_arrival,diff_recall}`; `_meta.e_star` lists E* per dataset. Like every test table, they are computed before the unlock is logged and written after it.
 
-**Triage claim C2: `eval/triage.py`** (Hiệp, #69). The review queue is read from the top; the claim is that reading by predicted risk finds abnormal posts earlier than reading in arrival order. The risk score is P(WARNING)+P(SEEDING) on ViReCAX and P(FAKE) on EMSCAD (`ABNORMAL_CLASSES`). `recall_at_k` sorts by descending score (ties keep arrival order) and counts abnormal posts in the first `ceil(k·n)` rows; `arrival_recall_at_k` does the same on the file order, which is only a proxy because the data has no timestamps. `triage_compare` returns both recalls and their difference at k = 10/20/30% with a 95% paired-bootstrap interval: each resample of indices is shared by the risk order (all seeds) and the arrival order (indices sorted ascending to keep arrival order), and the statistic is the mean over seeds. The module reads no files and never opens test labels; `report.generate` passes the labels only after the unlock.
+**Triage claim C2: `eval/triage.py`** (Hiệp, #69). The review queue is read from the top; the claim is that reading by predicted risk finds abnormal posts earlier than reading in simulated arrival order (the row order of the split). The risk score is P(WARNING)+P(SEEDING) on ViReCAX and P(FAKE) on EMSCAD (`ABNORMAL_CLASSES`). `recall_at_k` sorts by descending score (ties keep arrival order) and counts abnormal posts in the first `ceil(k·n)` rows; `arrival_recall_at_k` does the same on the file order, which is only a proxy because the data has no timestamps. `triage_compare` returns both recalls and their difference at k = 10/20/30% with a 95% paired-bootstrap interval: each resample of indices is shared by the risk order (all seeds) and the arrival order (indices sorted ascending to keep arrival order), and the statistic is the mean over seeds. The module reads no files and never opens test labels; `report.generate` passes the labels only after the unlock.
 
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
@@ -155,6 +167,32 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 6. `pii`: regexes for Vietnamese mobile numbers (`0` or `+84`/`84`, then `[35789]` and 8 digits, with spaces, hyphens or dots between groups) and for e-mail addresses, over the PDF text and every text file in the zip (text files up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
 
 **Limits.** The heading check cannot tell a real section title from a line that merely starts with the same word. The PII check can miss unusual formats and cannot see text inside images or binary files. Tests build fake zips and PDFs, and assemble fake phone and e-mail strings at run time so the scanner does not flag its own source.
+
+## Moderation app: `app/moderation.py`, `app/ui.py` (Phước, #68)
+
+**Flow.** `python -m lab03.app.ui` builds an `AppService` (#66). `--fake` gives `FakeAppService`. `--checkpoint PATH` calls `lab03.app.backend.create_service(checkpoint=PATH)` (#67). Real mode stops with a clear error if the checkpoint or the backend module is missing, and never falls back to the fake. `ui.build_ui` lays out three tabs and wires each button to one method of `Moderation`. Gradio is imported only there, so `tests/test_app_ui.py` needs no browser.
+
+**Inputs and outputs.** The Score tab is a form with the 21 ViReCAX fields. Validation rules:
+- title and body are required;
+- each field has at most 10,000 characters;
+- the numeric minimum salary or age must not exceed the maximum.
+
+A CSV with the same field names is validated row by row and scored in one call. Fields are joined by `virecax.build_text`, which uses the same `join_fields` template as `_read_split` (K5); a test checks that it reproduces the exported text. The post id is `post-` plus 10 hex digits of SHA-1 of that text, so resubmitting a posting does not duplicate it.
+
+**Design.** `Moderation` keeps only display state:
+- the last queue;
+- posts labelled in this session, so a label can be corrected after the post leaves the queue;
+- the last batch progress;
+- an action log that separates automatic S2 decisions from manual rollbacks.
+
+Each contract error code maps to a fixed message.
+
+**Training and inference.** The UI never trains. When a `LabelReceipt` reports `ready_for_update`, it calls `maybe_update()` at once and shows the outcome. "Run S2 update" retries after `service_unavailable`.
+
+**Outputs.** The app shows:
+- the three probabilities, the risk score and the served version;
+- the risk-sorted queue;
+- a version table with dev Macro F1 and status. Only accepted versions that are not served can be restored.
 
 ## Upstream evidence script (Đạt)
 

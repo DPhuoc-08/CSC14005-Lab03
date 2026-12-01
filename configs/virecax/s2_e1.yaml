@@ -1,0 +1,9 @@
+# #18 (L-E2): tái hiện Bảng 16, DistilBERT-CNN trên cache. Commit cùng dòng registry TRƯỚC khi chạy.
+dataset: virecax
+learner: distilbert-cnn
+strategy: s2
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5
+batch_epochs: 1
