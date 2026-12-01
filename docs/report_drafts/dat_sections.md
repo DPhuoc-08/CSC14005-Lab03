@@ -387,4 +387,4 @@ Offline 100% had the highest mean dev Macro F1, FAKE F1 and PR-AUC. Among the on
 
 EMSCAD and ViReCAX scores cannot be compared directly because the datasets differ in language (English and Vietnamese), label cardinality (binary and three-class), and class balance (FAKE is rare on EMSCAD). We assess transfer qualitatively through strategy rankings and trends. The headline test scores are reserved for the authorized GL3 evaluation.
 
-Source for the table and seed-level results: [dev facts](../../reports/facts.yaml) and [EMSCAD dev tables](../../reports/tables/main_emscad_dev.md).
+To reproduce the table from the [baseline runs](../../runs), run `PYTHONPATH=src python -m lab03.eval.report` from the repository root with the development data available. The EMSCAD rows are in `reports/tables/main_emscad_dev.csv`.
