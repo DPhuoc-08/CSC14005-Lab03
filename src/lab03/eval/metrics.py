@@ -12,7 +12,7 @@ from sklearn.metrics import (accuracy_score, average_precision_score, f1_score,
                              precision_recall_fscore_support)
 
 # Chiến lược mà mô hình phục vụ ở phiên bản k chính là bản ứng viên k (plan 3b-C).
-SERVE_LATEST = ("s1", "ema", "offline")
+SERVE_LATEST = ("s1", "offline")
 
 
 def _pred(probs: np.ndarray) -> np.ndarray:
@@ -77,7 +77,7 @@ def oscillation(f1_series: Sequence[float]) -> float:
 def serving_versions(versions_df: pd.DataFrame, strategy: str) -> np.ndarray:
     """Phiên bản mô hình phục vụ tại mỗi phiên bản k (mảng cùng độ dài, theo thứ tự `version`).
 
-    S1, EMA (và offline): chính k. S2, S3, replay: phiên bản accepted=1 gần nhất <= k; v0 luôn được nhận.
+    S1 (và offline): chính k. S2, S3: phiên bản accepted=1 gần nhất <= k; v0 luôn được nhận.
     """
     df = versions_df.sort_values("version")
     versions = df["version"].to_numpy(dtype=int)
