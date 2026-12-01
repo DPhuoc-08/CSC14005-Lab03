@@ -226,16 +226,20 @@ Preparation follows the ViReCAX contract:
 ```
 src/lab03/
   contracts.py        data format, Stream, Learner protocol, RunLogger (shared interfaces)
-  data/               virecax.py, emscad.py, stream.py (20% init + 80% stream)
+  data/               virecax.py, emscad.py, stream.py (20% init + 80% stream), manifest.py
   learners/           dummy.py (TF-IDF + SGD, CPU), transformer.py (DistilBERT-CNN)
   strategies/         offline.py, s1_s3.py; run_strategy() registry
-  eval/               metrics.py, report.py (tables, figures, reports/facts.yaml)
-  app/                service.py (AppService contract), fake.py, moderation.py + ui.py (Gradio app)
+  eval/               metrics.py, report.py (tables, figures, reports/facts.yaml),
+                      final_tables.py (final tables, test unlock), app_claims.py (C1, C2 tables),
+                      triage.py (C2), check_numbers.py
+  app/                service.py (AppService contract), fake.py (deterministic fake service),
+                      moderation.py + ui.py (Gradio app)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
 configs/              one YAML per experiment, committed before running
 streams/              stream splits (ids only)
 runs/<run_id>/        config.yaml, versions.csv, probs/{dev,test}_v<k>.npy
 reports/registry.csv  hypotheses registered before each run
+scripts/              check_submission.py, upstream_evidence.py
 docs/code_walkthrough.md
 ```
 
@@ -306,8 +310,8 @@ python -m lab03.eval.report --unlock-test --dataset virecax    # at the final fr
 | Table 16 reproduction | same command after the ViReCAX unlock; paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.{csv,md}` |
 | F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
 | Claim C1: update time and Macro F1, S2 at E* vs offline 100% | same command (E* chosen on dev; needs the S2 and offline 100% runs) | `reports/tables/c1_<ds>_<split>.{csv,md}` |
-| Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
-| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` (on PR #72) | reported as `not measured` until the app runs |
+| Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs simulated arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
+| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` | reported as `not measured` until the app runs |
 | Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
 
 The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
