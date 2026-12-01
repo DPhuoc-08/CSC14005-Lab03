@@ -4,7 +4,45 @@ Each module is explained by the person who wrote it: execution flow, inputs/outp
 
 ## Overall flow (Phước)
 
+**Flow.** Five commands, connected only by files on disk:
+1. `data/virecax.py` and `data/emscad.py` turn the authorized raw CSVs into `data/<ds>/` and `manifests/<ds>.json`; `data/stream.py` splits train into a 20% initial set and 128-post batches for seeds 0–2 (`streams/`, ids only).
+2. `embed.py` runs the frozen encoder once on a Kaggle GPU and stores one vector per post in `cache/` (private Kaggle Dataset).
+3. `run.py` runs one configuration and seed (offline, S1, S2 or S3) on a CPU and writes `runs/<run_id>/`.
+4. `eval/report.py` reads every run and writes tables, figures and `reports/facts.yaml`.
+5. `eval/check_numbers.py` checks every standalone decimal number in the text of the exported PDF against `facts.yaml` and `facts_manual.yaml`. Integers and numbers inside images are not checked and must be proofread by hand.
+
+The app reuses steps 1–3: a posting typed into the UI is joined with the same field template as step 1 (K5) and scored through the `AppService` contract (`app/service.py`). The UI is tested on the deterministic fake; scoring through the real backend needs #67 and the v0 checkpoint of #73.
+
+**Inputs and outputs.** Inputs are the raw CSVs, Hugging Face weights and `configs/`. Committed outputs are `manifests/`, `streams/`, `runs/` (no checkpoints) and `reports/`, including `registry.csv`, where hypotheses are registered before runs.
+
+**Design.** `contracts.py` fixes the formats between steps, so they were written in parallel. One learner protocol let a TF-IDF dummy stand in for DistilBERT-CNN before the cache existed.
+
+**Training and inference.** Only step 3 trains, and only the CNN head on cached vectors. The application trains only when a full batch of 128 labels triggers an S2 update.
+
+**Intermediate outputs and predictions.** Each run keeps dev and test probabilities of every version, so metrics are recomputed without retraining. Test labels stay in `test_labels.parquet`, read only by `eval/report.py --unlock-test`, which logs each unlock.
+
 ## Interface contracts: `contracts.py` (Phước)
+
+**Flow and main objects.** The module has no side effects at import. It defines paths (`DATA_DIR`, `STREAMS_DIR`, `RUNS_DIR`), the dataset and split names, and five objects: `Splits`, `Stream`, `Learner`, `run_id` and `RunLogger`. Changing any of them needs an issue labelled `change`.
+
+**Inputs and outputs.**
+- `Splits.load(ds)` reads `data/<ds>/{train,dev}.parquet` (`id, text, label`, label an integer index into `labels.json`) and `test.parquet` (`id, text`). `validate()` rejects missing leading columns, duplicated ids and any `label` column in test.
+- Test labels live only in `test_labels.parquet`, which this module never opens.
+- `Stream` holds `init` and `batches` as id lists; `save`/`load` write `streams/<ds>_seed<k>.json`, and `validate()` rejects empty batches and any id seen twice.
+
+**Design and parameters.**
+- `Learner` is a `typing.Protocol`, so the dummy and the transformer learner need no common base class.
+- `run_id(config, seed)` is `<dataset>-<strategy>-s<seed>-` plus the first 8 hex digits of SHA-1 of the sorted-JSON config without `seed`. Because `run.py` adds `manifest_sha256` before calling it, rebuilt data gives a new id.
+
+**Training and inference** (semantics only, no code runs here).
+- `fit(texts, labels, epochs)` continues from the current state and never reinitialises.
+- `predict_proba` returns an `(n, n_classes)` array whose rows sum to 1.
+- `snapshot()`/`restore()` copy and reload the weights, which S2 and S3 use to keep the best version.
+
+**Intermediate outputs.** `RunLogger` creates `runs/<run_id>/` and refuses an existing one unless `overwrite=True`. It writes:
+- `config.yaml` (the config plus seed);
+- `versions.csv` with columns `version, n_seen, accepted, f1_dev, train_sec`, one row per version;
+- `probs/{dev,test}_v<k>.npy` (float32). Train probabilities are refused. Every metric is computed later from these files.
 
 ## ViReCAX data and stream split: `data/virecax.py`, `data/stream.py` (Đạt)
 
