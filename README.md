@@ -230,7 +230,7 @@ src/lab03/
   learners/           dummy.py (TF-IDF + SGD, CPU), transformer.py (DistilBERT-CNN)
   strategies/         offline.py, s1_s3.py; run_strategy() registry
   eval/               metrics.py, report.py (tables, figures, reports/facts.yaml),
-                      final_tables.py (final tables, test unlock), app_claims.py (C1),
+                      final_tables.py (final tables, test unlock), app_claims.py (C1, C2 tables),
                       triage.py (C2), check_numbers.py
   app/                service.py (AppService contract), fake.py (deterministic fake service)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
