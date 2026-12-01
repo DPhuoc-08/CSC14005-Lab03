@@ -173,6 +173,9 @@ def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict,
     # Tỷ lệ chỉ ghi khi metadata xác nhận hai nhóm run cùng thiết bị; không thì giữ thời gian gốc.
     devices = _device_ids(by_name[off_t] + by_name[s2_t])
     comparable, why = _same_device(devices)
+    if comparable and time_source != "timing runs":
+        # Run gốc của #17-#19 chạy ở các kernel Kaggle riêng: trùng tên CPU chưa chứng minh cùng một phiên/máy.
+        comparable, why = False, "original runs come from separate sessions; speed ratio needs the `*_timing` pair"
     if comparable and s2_sec["mean"] > 0:
         facts[f"{dataset}.c1_time.{split}.speedup"] = {"mean": round(float(np.mean(off_sec)) / s2_sec["mean"], 4)}
     out["device"] = "; ".join(sorted({identity or "unknown" for identity in devices})) or "unknown"
