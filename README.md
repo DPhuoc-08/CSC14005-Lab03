@@ -231,7 +231,7 @@ src/lab03/
   strategies/         offline.py, s1_s3.py; run_strategy() registry
   eval/               metrics.py, report.py (tables, figures, reports/facts.yaml),
                       final_tables.py (final tables, test unlock), app_claims.py (C1, C2 tables),
-                      triage.py (C2), check_numbers.py
+                      triage.py (C2), check_numbers.py, errors.py (error analysis)
   app/                service.py (AppService contract), fake.py (deterministic fake service),
                       moderation.py + ui.py (Gradio app)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
@@ -347,6 +347,19 @@ ViReCAX. Every posting goes through `virecax.build_text`, the template used to b
 - **Local only:** the app runs on the user's machine; nothing is uploaded.
 - **Data:** ViReCAX works only with a copy obtained from the authors. The public demo uses synthetic posts in the app's schema; EMSCAD only if the UI and backend support its labels and format.
 - **Test labels:** the app never reads `test_labels.parquet`.
+
+### Initial model (version 0)
+
+The app starts from a CNN head trained on the 20% initial set. The weights are not in the repository or the zip (they are learned from restricted data): anyone with an authorized ViReCAX copy builds them locally. Needed first: `requirements-gpu.txt`, `data/virecax/`, and `cache/virecax_distilbert.npy` with its `.ids.json` (see **Data preparation and embedding cache**). CPU is enough for this step.
+
+```bash
+python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0
+python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0   # synthetic posting, prints PASS
+```
+
+The cache must match `npy_sha256` in `manifests/cache_virecax_distilbert.json`, otherwise nothing is created (`lab03.embed` writes both together). The checkpoint records the SHA-256 of the cache files and loads only with those same files; after recomputing the cache, create it again.
+
+Pass the directory to the launcher as `--checkpoint checkpoints/virecax-distilbert-cnn-s0`. Scoring a new posting downloads the DistilBERT weights from Hugging Face the first time, so that run needs network access.
 
 ## Team
 
