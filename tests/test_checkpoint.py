@@ -200,6 +200,20 @@ def test_create_does_not_overwrite_silently(project, tmp_path):
     ck.create_v0(CONFIG, 0, out, overwrite=True)
 
 
+def test_create_rejects_cache_that_differs_from_manifest(project, tmp_path, monkeypatch):
+    cache = ck.default_cache()
+    np.save(cache, np.load(cache) + 1.0)  # cùng shape và ids, manifest giữ nguyên
+
+    def no_training(*args, **kwargs):
+        raise AssertionError("training started")
+
+    monkeypatch.setattr(ck, "train_initial", no_training)
+    out = tmp_path / "v0"
+    with pytest.raises(ck.CheckpointError, match="npy_sha256"):
+        ck.create_v0(CONFIG, 0, out)
+    assert not out.exists()
+
+
 def test_load_errors(project, tmp_path):
     out = tmp_path / "v0"
     ck.create_v0(CONFIG, 0, out)

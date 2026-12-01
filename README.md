@@ -336,7 +336,7 @@ python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --o
 python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0   # synthetic posting, prints PASS
 ```
 
-The checkpoint records the SHA-256 of the cache files and loads only with those same files; after recomputing the cache, create it again.
+The cache must match `npy_sha256` in `manifests/cache_virecax_distilbert.json`, otherwise nothing is created (`lab03.embed` writes both together). The checkpoint records the SHA-256 of the cache files and loads only with those same files; after recomputing the cache, create it again.
 
 Pass the directory to the launcher as `--checkpoint checkpoints/virecax-distilbert-cnn-s0`. Scoring a new posting downloads the DistilBERT weights from Hugging Face the first time, so that run needs network access.
 

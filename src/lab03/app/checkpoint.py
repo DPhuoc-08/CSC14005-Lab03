@@ -21,7 +21,6 @@ import argparse
 import hashlib
 import io
 import json
-import sys
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -202,8 +201,11 @@ def create_v0(config_path: str | Path, seed: int, out: str | Path, overwrite: bo
     cache = default_cache()
     _check_cache(cache)
     cache_sha = embed.sha256_file(cache)
+    # manifest quyết định backbone/revision ghi vào checkpoint và dùng để mã hóa tin mới,
+    # nên cache phải đúng là cache của manifest đó
     if cache_sha != manifest.get("npy_sha256"):
-        print(f"Warning: {cache.name} differs from the cache recorded in the committed manifest", file=sys.stderr)
+        raise CheckpointError(f"{cache} does not match `npy_sha256` in {default_manifest()}; use that cache, "
+                              "or recompute cache and manifest together with `python -m lab03.embed`")
     learner = run.make_learner(cfg, splits.n_classes, seed)
 
     texts, labels = rows(splits.train, stream.init)

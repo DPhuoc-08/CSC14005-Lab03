@@ -121,7 +121,7 @@ The application must score posts that were never embedded. `TransformerLearner(.
 
 Experiment runs save probabilities, not weights, so the app needs a saved version 0.
 
-**Create.** `python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0` loads the ViReCAX splits, the seed-0 stream and the embedding cache. It trains the CNN head on `stream.init` with `train_initial`, the same code as version 0 of S1-S3 (at most 20 epochs, patience 5 on dev loss). Dev is used only for early stopping and Macro F1; test is not predicted. It then reloads the saved files and requires identical dev probabilities.
+**Create.** `python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0` loads the ViReCAX splits, the seed-0 stream and the embedding cache. It first requires the cache to match the SHA-256 in the cache manifest, because the encoder revision comes from that manifest. It trains the CNN head on `stream.init` with `train_initial`, the same code as version 0 of S1-S3 (at most 20 epochs, patience 5 on dev loss). Dev is used only for early stopping and Macro F1; test is not predicted. It then reloads the saved files and requires identical dev probabilities.
 
 **Output.** `head.pt` holds the head's `state_dict`. `meta.json` records the schema version, label order, encoder and revision, pooling, 512 tokens, 768 dimensions, training settings, seed, dev Macro F1, `batch_epochs` (E for app updates), commit, library versions and SHA-256 of the dataset manifest, cache and weights. Both stay outside Git and the zip.
 
