@@ -1,3 +1,0 @@
-error,count,share_of_errors,rate_of_true,support_true
-REAL->FAKE,100,0.4184,0.02,5007
-FAKE->REAL,139,0.5816,0.5388,258
