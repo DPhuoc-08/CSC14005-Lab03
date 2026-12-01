@@ -28,3 +28,35 @@
   config: offline20
   version: null
   paper: {accuracy: 0.5614, macro_precision: 0.5898, macro_recall: 0.5390, macro_f1: 0.5364}
+# ViSoBERT-LSTM, Table 16, p. 20, Task 1 (issue #30): chỉ có Macro F1 test (%) trong #30, các độ đo khác để null.
+# `optional: true`: hàng chỉ vào bảng khi 18 run ViSoBERT-LSTM có mặt; chưa chạy thì bỏ hàng, không báo lỗi.
+- row: "S1, E=1 (ViSoBERT-LSTM)"
+  config: visobert_s1_e1
+  version: null
+  optional: true
+  paper: {macro_f1: 0.5099}
+- row: "S1, E=5 (ViSoBERT-LSTM)"
+  config: visobert_s1_e5
+  version: null
+  optional: true
+  paper: {macro_f1: 0.5189}
+- row: "S2, E=1 (ViSoBERT-LSTM)"
+  config: visobert_s2_e1
+  version: null
+  optional: true
+  paper: {macro_f1: 0.5372}
+- row: "S2, E=5 (ViSoBERT-LSTM)"
+  config: visobert_s2_e5
+  version: null
+  optional: true
+  paper: {macro_f1: 0.5410}
+- row: "S3, E=1 (ViSoBERT-LSTM)"
+  config: visobert_s3_e1
+  version: null
+  optional: true
+  paper: {macro_f1: 0.5378}
+- row: "S3, E=5 (ViSoBERT-LSTM)"
+  config: visobert_s3_e5
+  version: null
+  optional: true
+  paper: {macro_f1: 0.5305}
