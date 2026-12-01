@@ -247,6 +247,8 @@ def compute_split(paths: Paths, dataset: str, split: str, y: np.ndarray, by_name
     """Trả (facts, bảng theo cấu hình, series để vẽ) cho một dataset và split."""
     facts, table, plots, finals = {}, {}, {}, {}
     for name, members in sorted(by_name.items()):
+        if final_tables.is_timing(name):  # run đo thời gian C1 (#69): không xuất F1 vào facts, bảng, hình
+            continue
         results = [run_metrics(r, split, y) for r in members]
         agg = aggregate([m for m, _ in results], members)
         for key, val in agg.items():

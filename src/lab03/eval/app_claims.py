@@ -85,7 +85,7 @@ def _device_ids(runs) -> list[str | None]:
             cores = m.get("cpu_count")
             out.append(" ".join(part for part in (system, machine, cpu_model, f"x{cores}" if cores else "") if part))
             continue
-        if processor.casefold() in {"", "unknown", "generic", machine.casefold()}:
+        if processor.casefold() in GENERIC_CPU | {machine.casefold()}:
             out.append(None)
             continue
         out.append(" ".join(part for part in (system, machine, processor) if part))
@@ -106,9 +106,28 @@ def timing_groups(by_name: dict, e_star: int, off: str, s2: str) -> tuple[str, s
     off_t, s2_t = f"{off}{final_tables.TIMING_SUFFIX}", f"{s2}{final_tables.TIMING_SUFFIX}"
     if off_t in by_name and s2_t in by_name:
         seeds = lambda n: {r.seed for r in by_name[n]}  # noqa: E731
-        if seeds(off_t) == seeds(s2_t):
+        common = seeds(off) & seeds(s2)
+        # Cặp `_timing` phải phủ đúng các seed chung của hai nhóm gốc (không chạy dở) và đúng cấu hình E*.
+        if common and seeds(off_t) == seeds(s2_t) == common and _timing_cfg_ok(by_name, off_t, s2_t, e_star):
             return off_t, s2_t, "timing runs"
     return off, s2, "original runs"
+
+
+def _timing_cfg_ok(by_name: dict, off_t: str, s2_t: str, e_star: int) -> bool:
+    cfg = lambda n: [r.cfg for r in by_name[n]]  # noqa: E731
+    return (all(c.get("learner") == "distilbert-cnn" and c.get("strategy") == "offline" for c in cfg(off_t))
+            and all(c.get("learner") == "distilbert-cnn" and c.get("strategy") == "s2"
+                    and c.get("batch_epochs") == e_star for c in cfg(s2_t)))
+
+
+def _sec_per_update(by_name: dict, table: dict, name: str) -> dict:
+    """Giây mỗi lần cập nhật. Run `_timing` không có trong `table` (tránh xuất F1), nên đọc thẳng `versions.csv`."""
+    if name in table:
+        return table[name]["sec_per_update"]
+    runs = by_name[name]
+    per_run = np.array([float(r.versions.query("version > 0")["train_sec"].mean()) for r in runs])
+    return {"mean": round(float(per_run.mean()), 4), "std": round(float(per_run.std(ddof=0)), 4),
+            "n_seeds": len(per_run), "runs": [r.id for r in runs]}
 
 
 def require_inputs(dataset: str, by_name: dict, e_star: int | None, seeds=(0, 1, 2)) -> None:
@@ -146,7 +165,7 @@ def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict,
     # C1: thời gian (cặp `_timing` nếu có, không thì run gốc)
     off_t, s2_t, time_source = timing_groups(by_name, e_star, off, s2)
     off_sec = [float(r.versions.sort_values("version")["train_sec"].iloc[0]) for r in by_name[off_t]]
-    s2_sec = table[s2_t]["sec_per_update"]
+    s2_sec = _sec_per_update(by_name, table, s2_t)
     facts[f"{dataset}.c1_time.{split}.train_sec_offline"] = {
         "mean": round(float(np.mean(off_sec)), 4), "std": round(float(np.std(off_sec)), 4), "n_seeds": len(off_sec),
         "runs": [r.id for r in by_name[off_t]]}

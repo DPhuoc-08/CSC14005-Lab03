@@ -9,12 +9,14 @@ from lab03.eval import app_claims, report
 from test_eval import N_VERSIONS, _guard_test_labels, _probs, add_offline as _add_offline, lab  # noqa: F401  (fixture)
 
 
-def _add_meta(paths, ds, strategies=("s1", "s2"), processor="cpu-x"):
+def _add_meta(paths, ds, strategies=("s1", "s2"), processor="cpu-x", system="Linux", machine="x86_64"):
     """meta.yaml (thiết bị) cho run của các chiến lược đã cho; fixture `lab` không tạo meta."""
     for d in sorted(paths.runs.iterdir()):
         cfg = yaml.safe_load((d / "config.yaml").read_text(encoding="utf-8"))
         if cfg["dataset"] == ds and cfg["strategy"] in strategies:
-            (d / "meta.yaml").write_text(yaml.safe_dump({"machine": {"system": "Linux", "machine": "x86_64", "processor": processor}}))
+            (d / "meta.yaml").write_text(
+                yaml.safe_dump({"machine": {"system": system, "machine": machine, "processor": processor}})
+            )
 
 
 def _facts(paths):
@@ -124,6 +126,22 @@ def test_c1_does_not_compare_timings_with_architecture_only(lab):
     assert c1.loc[0, "time_status"] == "not comparable: specific device metadata missing for at least one run"
 
 
+def test_c1_does_not_compare_timings_with_generic_arm_processor(lab):
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax", strategies=("offline", "s1", "s2"), system="Darwin", machine="arm64", processor="arm")
+    target_runs = [r for r in report.load_runs(paths) if r.dataset == "virecax" and r.cfg["strategy"] in ("offline", "s2")]
+    assert target_runs and app_claims._device_ids(target_runs) == [None] * len(target_runs)
+    report.generate(paths, n_boot=50)
+    facts = _facts(paths)
+    assert facts["virecax.c1_time.dev.train_sec_offline"]["mean"] == pytest.approx(5.0)
+    assert facts["virecax.c1_time.dev.train_sec_s2_update"]["mean"] == pytest.approx(0.1)
+    assert "virecax.c1_time.dev.speedup" not in facts
+    c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
+    assert pd.isna(c1.loc[0, "speedup"])
+    assert c1.loc[0, "time_status"] == "not comparable: specific device metadata missing for at least one run"
+
+
 @pytest.mark.parametrize("seeds", [(), (0,)])
 def test_unlock_refused_when_offline_evidence_missing(lab, monkeypatch, seeds):
     """Thiếu offline 100% hoặc thiếu seed: không mở nhãn test, không có log, không có bảng test."""
@@ -210,3 +228,49 @@ def test_device_id_prefers_cpu_model_over_generic_processor(tmp_path):
     assert ids[2] != ids[0] and "different devices" in app_claims._same_device([ids[0], ids[2]])[1]
     assert ids[3] is None and ids[4] is None  # chung chung hoặc thiếu: không so được (luật của #84)
     assert app_claims._same_device([ids[0], ids[3]])[0] is False
+
+
+def test_timing_runs_do_not_leak_f1_into_facts_tables_or_figures(lab):
+    """Run `*_timing` chỉ cấp thời gian cho C1 (#69): không có khóa F1 nào của chúng trong facts, bảng, hình."""
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_timing(paths, labels, "virecax")
+    report.generate(paths, n_boot=50)
+    facts = _facts(paths)
+    assert not [k for k in facts if "_timing" in k and not k.startswith("virecax.c1_time.")]
+    assert facts["virecax.c1_time.dev.train_sec_s2_update"]["mean"] == pytest.approx(0.2)
+    assert not list((paths.reports / "tables").glob("*_timing*"))
+    assert "timing" not in (paths.reports / "tables" / "virecax_dev.csv").read_text(encoding="utf-8")
+
+
+def test_c1_time_ignores_timing_pair_with_fewer_seeds_than_original_runs(lab):
+    """Cặp `_timing` mới chạy dở (1 seed) không được ghi đè cặp gốc đủ 3 seed."""
+    import shutil
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax")
+    _add_timing(paths, labels, "virecax")
+    from lab03.eval.report import load_runs
+    for r in load_runs(paths):
+        if r.name.endswith("_timing") and r.seed != 0:
+            shutil.rmtree(r.dir)
+    report.generate(paths, n_boot=50)
+    c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
+    assert c1.loc[0, "time_source"].startswith("original runs")
+
+
+def test_c1_time_ignores_timing_pair_with_wrong_config(lab):
+    """Run `s2_e*_timing` khác E* hoặc khác learner không được dùng cho cặp C1."""
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax")
+    _add_timing(paths, labels, "virecax")
+    from lab03.eval.report import load_runs
+    for r in load_runs(paths):
+        if r.name == "s2_e1_timing":
+            cfg = yaml.safe_load((r.dir / "config.yaml").read_text(encoding="utf-8"))
+            cfg["batch_epochs"] = 5
+            (r.dir / "config.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    report.generate(paths, n_boot=50)
+    c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
+    assert c1.loc[0, "time_source"].startswith("original runs")
