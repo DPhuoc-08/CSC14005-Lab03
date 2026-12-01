@@ -218,9 +218,9 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 3. `forbidden_files`: no `*.parquet`, `*.pt`, `*.bin`, `*.safetensors`, no path component `cache`, `checkpoints`, `app_state` or `examples_local`, and no `*.csv` except `reports/registry.csv`.
 4. `video_duration`: `ffprobe` duration at most 1800 s. Without `ffprobe` or `--video` it is `UNVERIFIED`; a missing file is `FAIL`.
 5. `pdf_headings`: each of the 8 headings must start a line of the `pypdf` text, case-insensitively, optionally after a numeral such as `II.`. `Proposed` also matches `Proposed Method`.
-6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by an unmasked name (`<XXX>`, `[SEP]`, `***`, `XXX`, empty and the synthetic `value-N` pass), over the PDF and every text file in the zip (up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
+6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by a name that starts with a letter (empty, `<XXX>`, `[SEP]`, `***`, punctuation, masked phones such as `09XXXXXX08`, `XXX` and synthetic `value-N` pass), over the PDF and every text file in the zip (up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
 
-**Limits.** The heading check cannot tell a real title from a line that starts with the same word. The PII check can miss unusual formats and cannot see images or binary files. Tests build fake zips and PDFs and assemble fake phone and e-mail strings at run time, so the scanner does not flag its own source.
+**Limits.** The heading check cannot tell a real title from a line that starts with the same word. The PII check can miss unusual formats and cannot see images or binary files. Tests build fake zips and PDFs, assemble fake phone and e-mail strings at run time, and scan every tracked text file with `pii`.
 
 ## Moderation app: `app/moderation.py`, `app/ui.py` (Phước, #68)
 
@@ -248,7 +248,7 @@ Each contract error code maps to a fixed message.
 - the risk-sorted queue;
 - a version table with dev Macro F1 and status. Only accepted versions that are not served can be restored.
 
-## App service contract: `app/service.py` (Phước, #66)
+## App service contract: `app/service.py` (Hiệp, #66)
 
 **Flow.** The module defines the one `AppService` protocol between the backend (#67), the UI (#68) and the end-to-end tests (#69), and nothing else. A moderator's session runs `score` (post enters the queue), `queue` (unlabelled posts by risk), `label`, `maybe_update` (train a candidate when enough labels wait) and `versions` / `rollback`.
 
@@ -260,7 +260,7 @@ Each contract error code maps to a fixed message.
 
 **Intermediate outputs.** `versions()` lists every version, including rejected candidates, and exactly one is `served`. `rollback(v)` serves an accepted version again without deleting history; an unknown version or a rejected candidate raises an error.
 
-## Fake service: `app/fake.py` (Phước, #66)
+## Fake service: `app/fake.py` (Hiệp, #66)
 
 **Flow.** `FakeAppService` implements `AppService` in memory, with no model, data or test labels. It lets the UI (#68) and the contract tests run before the real backend (#67) exists. It must never feed a table or figure of the report; `is_fake` is `True`.
 
