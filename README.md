@@ -230,6 +230,7 @@ src/lab03/
   learners/           dummy.py (TF-IDF + SGD, CPU), transformer.py (DistilBERT-CNN)
   strategies/         offline.py, s1_s3.py; run_strategy() registry
   eval/               metrics.py, report.py (tables, figures, reports/facts.yaml)
+  app/                service.py (AppService contract), fake.py, moderation.py + ui.py (Gradio app)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
 configs/              one YAML per experiment, committed before running
 streams/              stream splits (ids only)
@@ -318,9 +319,25 @@ Seeds 0, 1, 2 for every configuration. *TODO: hardware (GPU model, CPU, RAM) and
 
 ## Run the app
 
-*TODO(#68, #67, #69): the launch command, the serving configuration (strategy, E) and the RAM and startup figures are filled in when the app is merged and measured. Do not copy numbers here before then.* The section will state:
+A local Gradio app for moderators: score a posting typed into the ViReCAX field form (or a CSV of postings),
+confirm or correct labels in risk order, and let every batch of 128 new labels trigger an S2 update that is
+served only if its dev Macro F1 is strictly higher. The Versions tab lists versions and rolls back manually.
 
-- **Command:** the launcher of #68 (one command from the repository root, after the Setup and cache steps above).
+```bash
+pip install -r requirements.txt -r requirements-app.txt
+python -m lab03.app.ui --fake --threshold 4          # fake backend (#66), every page says FAKE BACKEND
+python -m lab03.app.ui --checkpoint PATH             # real backend (#67) with the v0 checkpoint (#73)
+```
+
+Open <http://127.0.0.1:7860>. `--threshold` exists only for the fake so a demo reaches an update after a few
+labels; the real backend always uses batches of 128. Real mode stops with an error if the checkpoint is missing
+or the backend is not installed; it never falls back to the fake. Fake scores and F1 values are synthetic and
+never go into the report. A CSV for "Score many postings" uses the raw field names of ViReCAX (`title`, `body`,
+…; `title` and `body` required) and an optional `post_id`. The 8 demo postings are invented, not taken from
+ViReCAX. Every posting goes through `virecax.build_text`, the template used to build the training data (K5).
+
+*TODO(#67, #69): filled in when the real backend is merged and measured. Do not copy numbers here before then.*
+
 - **Serving configuration:** S2 with the E chosen on dev (`_meta.e_star` in `reports/facts.yaml`).
 - **Requirements:** RAM and startup time as measured in #69 (`docs/app_e2e_test.md`, status `not measured` until then).
 - **Local only:** the app runs on the user's machine; nothing is uploaded.

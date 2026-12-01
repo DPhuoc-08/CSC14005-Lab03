@@ -65,6 +65,30 @@ def test_original_splits_export_load_and_field_order(original_csvs, data_roots):
     pd.testing.assert_frame_equal(contracts.Splits.load("virecax").test, splits.test)
 
 
+def test_build_text_matches_exported_text(original_csvs, data_roots):
+    """K5: the app's join (#68) must give the exact text that build() exports for the same row."""
+    raw, frames = original_csvs
+    build(raw)
+    exported = contracts.Splits.load("virecax").train
+    fields = {raw_name for _, raw_name in virecax.FIELDS}
+    for i, row in frames["train"].iterrows():
+        posting = {k: v for k, v in row.items() if k in fields}  # annotation columns are not form fields
+        assert virecax.build_text(posting) == exported.text.iloc[i]
+    # Captions and raw names are interchangeable; missing fields are empty, as in the export.
+    assert virecax.build_text({"tiêu đề": "A", "body": "B"}) == virecax.build_text({"title": "A", "mô tả": "B"})
+    assert virecax.build_text({}) == virecax.join_fields([""] * len(virecax.FIELDS))
+
+
+@pytest.mark.parametrize("fields,match", [
+    ({"title_aspect": "x"}, "Unknown"), ({"title": "a", "tiêu đề": "b"}, "twice"),
+])
+def test_build_text_rejects_bad_fields(fields, match):
+    with pytest.raises(ValueError, match=match):
+        virecax.build_text(fields)
+    with pytest.raises(ValueError, match="Expected 21"):
+        virecax.join_fields(["x"])
+
+
 def test_canonical_headers_missing_values_and_generated_ids(original_csvs, data_roots):
     raw, frames = original_csvs
     rename = {raw_name: caption for caption, raw_name in virecax.FIELDS}
@@ -171,7 +195,7 @@ def test_invalid_source_data_is_rejected_before_export(original_csvs, data_roots
     frame.to_csv(raw / "test.csv", index=False)
     if case == "duplicate_header":
         path = raw / "test.csv"
-        path.write_text(path.read_text().replace("title,", "label,", 1), encoding="utf-8")
+        path.write_text(path.read_text(encoding="utf-8").replace("title,", "label,", 1), encoding="utf-8")
     with pytest.raises(ValueError, match=match):
         build(raw)
     assert not data_roots[0].exists()
