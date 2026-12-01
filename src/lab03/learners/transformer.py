@@ -1,7 +1,7 @@
 """Learner transformer: đầu CNN của DistilBERT-CNN học trên vector đã cache (issue #8, L-M1b · Khang).
 
-Encoder DistilBERT bị đóng băng và đã được tính một lần ở `lab03.embed` (#28), nên ở đây chỉ còn
-đầu CNN nhỏ được huấn luyện, chạy được trên CPU. Kiến trúc theo `baseline/models.py:84-128` của paper.
+Encoder (DistilBERT hoặc ViSoBERT) bị đóng băng và đã được tính một lần ở `lab03.embed` (#28), nên ở đây chỉ còn
+đầu nhỏ được huấn luyện, chạy được trên CPU: `cnn` (`baseline/models.py:84-128`) hoặc `lstm` (#30, giữ D14).
 
 Văn bản ngoài cache chỉ chấm được khi truyền `encoder` (#65, `learners/encoder.py`).
 
@@ -70,6 +70,10 @@ def _build_lstm(dim: int, n_classes: int):
     chuỗi không có batch, dài B và mỗi bước có `dim` đặc trưng. Cả minibatch là một chuỗi, nên kết quả của
     tin i phụ thuộc vào các tin đứng trước nó trong cùng minibatch (và LSTM đọc theo thứ tự đó). Vì vậy
     `predict_proba` phải chia theo thứ tự tập dữ liệu với minibatch 32, không xáo.
+
+    Giới hạn khi so với Bảng 16: thứ tự không xáo lấy từ baseline offline (`baseline/functions.py:evaluate`);
+    hệ thống online đã công bố (`system/processor/model_2n.py:378-398, 595-621`) chấm dev/test bằng `DataLoader`
+    có `shuffle=True` (minibatch 32), và `system/config.yaml` đặt `cls_padding: 400` cho ViSoBERT (cache dùng 512).
     """
     from torch import nn
 

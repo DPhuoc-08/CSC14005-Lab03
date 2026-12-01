@@ -1,0 +1,10 @@
+# C1 lượt đo thời gian (#69 bước 2): bản sao offline.yaml, chỉ thêm name. Chạy cùng phiên Kaggle CPU với s2_e*_timing.
+# Không thay F1 của #17/#19; bảng C1 (#87) chỉ đọc train_sec và meta.yaml của nhóm này. Commit cùng dòng registry C1-timing TRƯỚC khi chạy.
+dataset: virecax
+learner: distilbert-cnn
+strategy: offline
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5
+name: offline_timing
