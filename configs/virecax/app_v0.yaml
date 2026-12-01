@@ -1,0 +1,9 @@
+# Phiên bản ban đầu (v0) của ứng dụng (issue #73), không phải thí nghiệm: không có khóa `strategy`, không chạy bằng lab03.run.
+# Tạo: python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0
+dataset: virecax
+learner: distilbert-cnn
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20           # như S1-S3: dừng sớm theo loss dev
+init_patience: 5
+batch_epochs: 5           # E của mỗi lần cập nhật trong app (#67); E* = 5 theo #18 (PR #76)

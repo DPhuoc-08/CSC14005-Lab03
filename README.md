@@ -348,6 +348,19 @@ ViReCAX. Every posting goes through `virecax.build_text`, the template used to b
 - **Data:** ViReCAX works only with a copy obtained from the authors. The public demo uses synthetic posts in the app's schema; EMSCAD only if the UI and backend support its labels and format.
 - **Test labels:** the app never reads `test_labels.parquet`.
 
+### Initial model (version 0)
+
+The app starts from a CNN head trained on the 20% initial set. The weights are not in the repository or the zip (they are learned from restricted data): anyone with an authorized ViReCAX copy builds them locally. Needed first: `requirements-gpu.txt`, `data/virecax/`, and `cache/virecax_distilbert.npy` with its `.ids.json` (see **Data preparation and embedding cache**). CPU is enough for this step.
+
+```bash
+python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0
+python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0   # synthetic posting, prints PASS
+```
+
+The cache must match `npy_sha256` in `manifests/cache_virecax_distilbert.json`, otherwise nothing is created (`lab03.embed` writes both together). The checkpoint records the SHA-256 of the cache files and loads only with those same files; after recomputing the cache, create it again.
+
+Pass the directory to the launcher as `--checkpoint checkpoints/virecax-distilbert-cnn-s0`. Scoring a new posting downloads the DistilBERT weights from Hugging Face the first time, so that run needs network access.
+
 ## Team
 
 Lê Nho Duy Phước, Hiệp, Khang, Phúc, Đạt (CSC14005, HCMUS, 2026).
