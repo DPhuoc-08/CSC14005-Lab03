@@ -79,19 +79,19 @@ counts, `lab_commit` (`"unknown"` outside Git), and file SHA-256 hashes.
 
 ## Embedding cache: `embed.py` (Phước)
 
-The encoder is frozen in the original code (`baseline/models.py:55-71`), so its output for a post never changes during training. `embed.py` therefore computes one vector per post once, on a GPU, and every later run (offline, S1–S3) trains only the CNN head on these cached vectors on a CPU.
+The encoder is frozen in the original code (`baseline/models.py:55-71`), so `embed.py` computes one vector per post once, on a GPU; every later run trains only the CNN head on these cached vectors on a CPU.
 
 Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 1. `Splits.load(ds)` reads `text` of train, dev and test. Labels are not read; test has none by contract.
-2. `prepare_text` applies the original string transform: remove `[CLS]`, replace `[SEP]` with `</s>` (`baseline/my_datasets.py:28`). For DistilBERT, `</s>` is not a special token and is split into sub-word pieces, as in the original code.
-3. `count_tokens` counts tokens before truncation (stored as `n_tokens`, used to report the share of posts longer than 512 tokens).
+2. `prepare_text` applies the original string transform: remove `[CLS]`, replace `[SEP]` with `</s>` (`baseline/my_datasets.py:28`). For DistilBERT, `</s>` is split into sub-word pieces, as in the original.
+3. `count_tokens` counts tokens before truncation (`n_tokens`, for the share of posts longer than 512 tokens).
 4. `embed_texts` tokenizes with `add_special_tokens=True, max_length=512, truncation=True, padding="max_length"`, runs the encoder in `eval()` mode under `torch.no_grad()` in fp32, and pools: DistilBERT takes the mean of `last_hidden_state` over all 512 positions, padding included (`models.py:106`); other backbones (ViSoBERT) take `pooler_output` (`models.py:107-108`).
-5. Outputs: `cache/<ds>_<bb>.npy` (float32, N × 768, order train → dev → test), `cache/<ds>_<bb>.ids.json` (`id`, SHA1 of `text`, `n_tokens` per row) and `manifests/cache_<ds>_<bb>.json` (model revision, library versions, N, SHA256 of the `.npy`, SHA256 of the dataset manifest, minutes, truncated share per split).
+5. Outputs: `cache/<ds>_<bb>.npy` (float32, N × 768, order train → dev → test), `cache/<ds>_<bb>.ids.json` (`id`, SHA1 of `text`, `n_tokens` per row) and `manifests/cache_<ds>_<bb>.json` (model revision, library versions, N, SHA-256 of the `.npy` and of the dataset manifest, minutes, truncated share per split).
 
 **Weights missing from the checkpoint (K9).** `uitnlp/visobert` has no pooler weights (`pooler.dense.weight`, `pooler.dense.bias`), so `transformers` initialises them at random. The original code uses this random, frozen pooler for ViSoBERT and sets no seed. `load_encoder` initialises it with the fixed seed `INIT_SEED = 0` inside `torch.random.fork_rng` (the global RNG is not changed), accepts only missing `pooler.*` keys, and the cache manifest records `missing_keys`, `random_init_seed` and `random_init_sha256`. DistilBERT has no missing keys.
 
-`load_cache(ds, bb, cache_dir)` returns the matrix and an `id → row` map for the learner. Deviation from the original code: K3. The original keeps the encoder in `train()` mode, so DistilBERT's dropout (0.1) stays active even though its weights are frozen; the cache removes this noise.
+`load_cache(ds, bb, cache_dir)` returns the matrix and an `id → row` map for the learner. Deviation K3: the original keeps the encoder in `train()` mode, so DistilBERT's dropout (0.1) stays active although its weights are frozen; the cache removes this noise.
 
 ## Transformer learner: `learners/transformer.py` (Khang)
 
@@ -121,13 +121,13 @@ The application must score posts that were never embedded. `TransformerLearner(.
 
 The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.
 
-**Entry point.** `python -m lab03.run configs/<ds>/<strategy>_e<E>_<learner>.yaml --seed <k>` loads the splits (`Splits.load`, test without labels), the stream `streams/<ds>_seed<k>.json`, and the learner named by `learner:` (`dummy`, `distilbert-cnn`, `visobert-lstm`). It sets the seed of `random`, `numpy` and `torch` (K4), and creates `runs/<run_id>/`. The run's `config.yaml` is the experiment config plus `manifest_sha256`, the SHA-256 of `manifests/<ds>.json`, which `eval/report.py` checks. `meta.yaml` stores the commit, the Python and library versions and the machine type. These change with the environment, so they stay out of `config.yaml`, and the same config and seed always give the same `run_id`. An existing run is never overwritten unless `--overwrite` is given.
+**Entry point.** `python -m lab03.run configs/<ds>/<strategy>_e<E>.yaml --seed <k>` (suffix `_dummy` for the dummy learner; `offline.yaml` has no `_e<E>`; e.g. `configs/virecax/s2_e5.yaml`) loads the splits (`Splits.load`, test without labels), the stream `streams/<ds>_seed<k>.json`, and the learner named by `learner:` (`dummy`, `distilbert-cnn`, `visobert-lstm`). It sets the seed of `random`, `numpy` and `torch` (K4), and creates `runs/<run_id>/`. The run's `config.yaml` is the experiment config plus `manifest_sha256`, the SHA-256 of `manifests/<ds>.json`, which `eval/report.py` checks. `meta.yaml` stores the commit, the Python and library versions and the machine type. These change with the environment, so they stay out of `config.yaml`, and the same config and seed always give the same `run_id`. An existing run is never overwritten unless `--overwrite` is given.
 
 **Initial and offline training** (`common.train_initial`). As in `baseline/functions.py:81-157`: up to 20 epochs, one `fit(epochs=1)` call per epoch, the dev loss (mean `-log p(y)` from `predict_proba`) after each epoch, a `snapshot()` of the best epoch, and a stop after 5 epochs without improvement. The best snapshot is restored at the end. If the learner has `reset_optimizer()`, it is called, so the online phase starts with a fresh Adam as in `model_2n.py:319`. `offline` trains this way on the whole stream (initial set + 52 batches) and writes a single version v0.
 
 **Online loop** (`s1_s3._online`). Version v0 is `train_initial` on `stream.init`. For each batch k = 1..52 the learner continues from the current model for E epochs (E = 1 or 5). The candidate's dev Macro F1 is computed (sklearn `average="macro"`), and `record_version` saves the candidate's dev and test probabilities and one row of `versions.csv` (`version, n_seen, accepted, f1_dev, train_sec`). The serving model is then decided:
 - **S1** always accepts the candidate (`online_training_1.py:45-48`).
-- **S2** accepts only if the candidate's dev F1 is strictly higher than the best so far, v0 included; a tie keeps the old model (K6). Otherwise it `restore()`s the best weights. The optimizer state is not restored (`model_2n.py:531-542`).
+- **S2** accepts only if the candidate's dev F1 is strictly higher than the best so far, v0 included; a tie keeps the old model (K6). Otherwise the Lab `restore()`s the best weights and keeps the optimizer state (K10). The original code does not restore: it reloads a checkpoint only when the best version changes, so a rejected candidate stays in memory and the next batch trains from it (`model_2n.py:531-542`, D18).
 - **S3** trains on the 4 most recent batches merged (512 posts) instead of batch k when k is a multiple of M = 4, and on batch k otherwise. After every update it selects on dev like S2 (`online_training_3.py:51, 69-89`, D3). The original code also skips the first post of the stream (D12); we do not reproduce that (K7).
 
 Probabilities are always those of the **candidate** k, saved before any restore, so the evaluation can rebuild the serving model at every version from `accepted` (`eval/metrics.serving_versions`). No strategy reads `test_labels.parquet`; a test runs `run.py` end to end with file access to it set to fail.
