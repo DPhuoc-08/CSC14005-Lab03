@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from lab03.data import virecax
 from lab03.eval import errors, report
 from lab03.learners.transformer import ids_path
 from test_eval import N_DEV, N_TEST, _guard_test_labels, add_offline, lab  # noqa: F401  (fixture)
@@ -61,6 +62,22 @@ def test_mask_text_hides_contact_details_and_truncates():
         assert secret not in out
     assert "<PHONE>" in out and "<EMAIL>" in out and "<URL>" in out and "09XXXXXX08" in out
     assert len(out) <= 300 + len(" [...]")
+
+
+@pytest.mark.parametrize("text", ["0912 - 345 - 678", "(028) 3822 1234", "0912.345.678", "+84 912 345 678",
+                                  "zalo.me/ten.bia", "fb.com/ten.bia"])
+def test_mask_text_hides_separated_phones_and_social_links(text):
+    assert errors.mask_text(f"goi {text} nhe") in ("goi <PHONE> nhe", "goi <URL> nhe")
+
+
+def test_mask_text_hides_virecax_contact_fields():
+    post = virecax.build_text({"title": "tuyển bán hàng", "body": "bán tại quầy", "company_name": "công ty tên bịa",
+                               "location": "12 đường bịa, quận 1", "contact_name": "chị tên bịa"})
+    out = errors.mask_text(post, limit=2000)
+    for secret in ("công ty tên bịa", "đường bịa", "chị tên bịa"):
+        assert secret not in out
+    assert "tên công ty: <HIDDEN> [SEP]" in out and "người liên hệ: <HIDDEN> [SEP]" in out
+    assert "tiêu đề: tuyển bán hàng" in out and "số điện thoại: [SEP]" in out     # trường trống giữ nguyên
 
 
 def test_pick_examples_is_deterministic_and_round_robin():

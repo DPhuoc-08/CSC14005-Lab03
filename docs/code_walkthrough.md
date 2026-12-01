@@ -218,7 +218,7 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 **Length groups.** A post is truncated if its `n_tokens` in `cache/<ds>_<bb>.ids.json` (from #28) is above 512. The backbone follows the learner (`distilbert-cnn` uses `distilbert`, `visobert-lstm` uses `visobert`). The table gives posts, predictions (posts times seeds), errors and error rate for each group. Without the cache the table is skipped and the tool says so.
 
-**Examples.** `pick_examples` is deterministic: it goes round-robin over error types (the largest first). Inside a type it prefers posts wrong in more seeds, then higher confidence in the wrong class. The type of a post is its true label and the wrong class most often predicted over the seeds that got it wrong. `mask_text` hides emails, URLs, phone numbers and long digit strings and cuts to 300 characters. It cannot hide names or addresses, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/`, which is in `.gitignore`.
+**Examples.** `pick_examples` is deterministic: it goes round-robin over error types (the largest first). Inside a type it prefers posts wrong in more seeds, then higher confidence in the wrong class. The type of a post is its true label and the wrong class most often predicted over the seeds that got it wrong. `mask_text` hides the ViReCAX contact fields (company name, address, phone, contact person), emails, URLs, phone numbers and long digit strings, then cuts to 300 characters. It cannot hide names or addresses written in free text, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/`, which is in `.gitignore`.
 
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
