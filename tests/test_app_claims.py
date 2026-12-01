@@ -243,6 +243,20 @@ def test_timing_runs_do_not_leak_f1_into_facts_tables_or_figures(lab):
     assert "timing" not in (paths.reports / "tables" / "virecax_dev.csv").read_text(encoding="utf-8")
 
 
+def test_registered_pairs_skip_timing_runs_and_keep_baseline_pairs(lab):
+    """comparisons.yaml có cặp chứa run `*_timing` (không có F1) và một cặp baseline: report vẫn chạy, giữ cặp baseline."""
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_timing(paths, labels, "virecax")
+    paths.reports.mkdir(exist_ok=True)
+    (paths.reports / "comparisons.yaml").write_text(
+        yaml.safe_dump({"virecax": [["offline_timing", "offline"], ["s1_e1", "s2_e1"]]}), encoding="utf-8")
+    by_name = {"offline_timing": [], "offline": [], "s1_e1": [], "s2_e1": []}
+    assert report.comparison_pairs(paths, "virecax", by_name) == [("s1_e1", "s2_e1")]
+    report.generate(paths, n_boot=50)
+    assert (paths.reports / "facts.yaml").exists()
+
+
 def test_c1_time_ignores_timing_pair_with_fewer_seeds_than_original_runs(lab):
     """Cặp `_timing` mới chạy dở (1 seed) không được ghi đè cặp gốc đủ 3 seed."""
     import shutil

@@ -234,7 +234,8 @@ def comparison_pairs(paths: Paths, dataset: str, by_name: dict[str, list[Run]]) 
     cfg_file = Path(paths.reports) / "comparisons.yaml"
     if cfg_file.exists():
         spec = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-        return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name]
+        return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name
+                and not final_tables.is_timing(a) and not final_tables.is_timing(b)]  # run `*_timing` không có F1 để so
     pairs = []
     for a, b in itertools.combinations(sorted(n for n in by_name if not final_tables.is_timing(n)), 2):
         if by_name[a][0].cfg.get("batch_epochs") == by_name[b][0].cfg.get("batch_epochs"):
