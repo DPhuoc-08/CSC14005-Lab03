@@ -65,19 +65,25 @@ def _find(by_name: dict, strategy: str, epochs: int | None = None) -> str | None
 
 
 def _device_ids(runs) -> list[str | None]:
-    """Mỗi run một chuỗi thiết bị từ meta.yaml; None nếu run không có meta.yaml hoặc không ghi thiết bị."""
+    """Mỗi run một mô tả thiết bị từ meta.yaml nếu có thông tin bộ xử lý cụ thể."""
     out = []
     for r in runs:
         meta = r.dir / "meta.yaml"
         m = (yaml.safe_load(meta.read_text(encoding="utf-8")) or {}).get("machine", {}) if meta.exists() else {}
-        out.append(" ".join(str(m.get(k, "")) for k in ("system", "machine", "processor")).strip() or None)
+        system = str(m.get("system") or "").strip()
+        machine = str(m.get("machine") or "").strip()
+        processor = str(m.get("processor") or "").strip()
+        if processor.casefold() in {"", "unknown", "generic", machine.casefold()}:
+            out.append(None)
+            continue
+        out.append(" ".join(part for part in (system, machine, processor) if part))
     return out
 
 
 def _same_device(ids: list[str | None]) -> tuple[bool, str]:
     """(True, "") nếu mọi run ghi cùng một thiết bị; ngược lại (False, lý do)."""
     if not ids or any(i is None for i in ids):
-        return False, "device metadata missing for at least one run"
+        return False, "specific device metadata missing for at least one run"
     if len(set(ids)) != 1:
         return False, "runs were measured on different devices"
     return True, ""
