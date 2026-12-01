@@ -42,8 +42,17 @@ def _epochs_of(runs):
     return runs[0].cfg.get("batch_epochs")
 
 
+TIMING_SUFFIX = "_timing"  # cấu hình đo thời gian C1 (#69): cùng cấu hình gốc, chạy lại trong một phiên
+
+
+def is_timing(name: str) -> bool:
+    return name.endswith(TIMING_SUFFIX)
+
+
 def experiment_groups(by_name: dict) -> dict:
-    return {name: runs for name, runs in by_name.items() if runs[0].cfg.get("learner") != "dummy"}
+    """Nhóm run thật cho bảng chính: bỏ run dummy và run đo thời gian (chỉ dùng cho bảng C1)."""
+    return {name: runs for name, runs in by_name.items()
+            if runs[0].cfg.get("learner") != "dummy" and not is_timing(name)}
 
 
 def layout(by_name: dict) -> list[tuple[str, str]]:

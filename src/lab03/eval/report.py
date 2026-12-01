@@ -235,9 +235,10 @@ def comparison_pairs(paths: Paths, dataset: str, by_name: dict[str, list[Run]]) 
     cfg_file = Path(paths.reports) / "comparisons.yaml"
     if cfg_file.exists():
         spec = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-        return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name]
+        return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name
+                and not final_tables.is_timing(a) and not final_tables.is_timing(b)]  # run `*_timing` không có F1 để so
     pairs = []
-    for a, b in itertools.combinations(sorted(by_name), 2):
+    for a, b in itertools.combinations(sorted(n for n in by_name if not final_tables.is_timing(n)), 2):
         if by_name[a][0].cfg.get("batch_epochs") == by_name[b][0].cfg.get("batch_epochs"):
             pairs.append((a, b))
     return pairs
@@ -248,6 +249,8 @@ def compute_split(paths: Paths, dataset: str, split: str, y: np.ndarray, by_name
     """Trả (facts, bảng theo cấu hình, series để vẽ) cho một dataset và split."""
     facts, table, plots, finals = {}, {}, {}, {}
     for name, members in sorted(by_name.items()):
+        if final_tables.is_timing(name):  # run đo thời gian C1 (#69): không xuất F1 vào facts, bảng, hình
+            continue
         results = [run_metrics(r, split, y) for r in members]
         agg = aggregate([m for m, _ in results], members)
         for key, val in agg.items():
