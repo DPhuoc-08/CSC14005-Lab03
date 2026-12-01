@@ -44,7 +44,7 @@ PYTHONPATH=src python -m lab03.app.checkpoint --check checkpoints/virecax-distil
 
 *(PowerShell: `$env:PYTHONPATH="src"; python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0`.)*
 
-The command prints the three class probabilities (`CLEAN`, `WARNING`, `SEEDING`, with risk score `P(WARNING) + P(SEEDING)`) and `PASS` without printing any posting text; the synthetic 21-field posting verifies the on-the-fly scoring path only and makes no model-quality claim.
+The command prints the three class probabilities (`CLEAN`, `WARNING`, `SEEDING`) and `PASS` without printing any posting text. Khang explains how to calculate the app's risk score by adding `P(WARNING)` and `P(SEEDING)` from the output. The synthetic 21-field posting verifies the on-the-fly scoring path.
 
 **Recording prerequisites on Khang's machine:**
 1. Code on `main` (PR #81 merged).
