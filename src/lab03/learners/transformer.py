@@ -3,6 +3,8 @@
 Encoder DistilBERT bị đóng băng và đã được tính một lần ở `lab03.embed` (#28), nên ở đây chỉ còn
 đầu CNN nhỏ được huấn luyện, chạy được trên CPU. Kiến trúc theo `baseline/models.py:84-128` của paper.
 
+Văn bản ngoài cache chỉ chấm được khi truyền `encoder` (#65, `learners/encoder.py`).
+
 Theo giao diện `contracts.Learner`. `snapshot()` trả bản sao `state_dict` của đầu (trên CPU);
 optimizer không nằm trong snapshot, dùng `reset_optimizer()` để tạo Adam mới.
 
@@ -16,6 +18,8 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 import numpy as np
+
+from lab03.learners.encoder import Encoder, gather_vectors
 
 PREDICT_BATCH = 256  # chỉ ảnh hưởng tốc độ, không ảnh hưởng kết quả (eval, không dropout)
 
@@ -80,10 +84,14 @@ class TransformerLearner:
     (danh sách `{"id", "sha1", "n_tokens"}` theo đúng thứ tự hàng) nằm cạnh nó.
     Seed quyết định khởi tạo trọng số, thứ tự minibatch và mặt nạ dropout, và không đụng tới
     RNG toàn cục của torch.
+
+    `encoder` (ví dụ `FrozenEncoder.from_manifest()`) mã hóa văn bản không có trong cache; vector mới được nhớ
+    trong RAM theo SHA1. Không truyền thì văn bản ngoài cache báo `KeyError` như đường chạy thí nghiệm.
     """
 
     def __init__(self, cache: str | Path, n_classes: int, head: str = "cnn", seed: int = 0,
-                 lr: float = 1e-3, minibatch: int = 32, num_threads: int | None = None):
+                 lr: float = 1e-3, minibatch: int = 32, num_threads: int | None = None,
+                 encoder: Encoder | None = None):
         import torch
 
         if num_threads is not None:
@@ -97,6 +105,8 @@ class TransformerLearner:
 
         self._vectors, self._index = self._load_cache(Path(cache))
         self._tensor = torch.from_numpy(self._vectors)  # dùng chung bộ nhớ, không chép
+        self.encoder = encoder
+        self._extra: dict[str, np.ndarray] = {}  # sha1 -> vector của văn bản ngoài cache
 
         # Khởi tạo trọng số theo seed, giữ RNG toàn cục nguyên vẹn.
         with torch.random.fork_rng(devices=[]):
@@ -135,6 +145,8 @@ class TransformerLearner:
     def _features(self, texts: Sequence[str]):
         import torch
 
+        if self.encoder is not None and any(not isinstance(t, str) or text_sha1(t) not in self._index for t in texts):
+            return torch.from_numpy(gather_vectors(texts, self._index, self._vectors, self._extra, self.encoder))
         return self._tensor[torch.as_tensor(self._rows(texts), dtype=torch.long)]
 
     # ---- Learner

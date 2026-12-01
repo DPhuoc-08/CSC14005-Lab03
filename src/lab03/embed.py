@@ -75,9 +75,11 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def load_encoder(backbone: str, device: str = "cpu") -> tuple[Any, list[str], str | None]:
+def load_encoder(backbone: str, device: str = "cpu",
+                 revision: str | None = None) -> tuple[Any, list[str], str | None]:
     """Nạp encoder đóng băng; trọng số thiếu trong checkpoint được khởi tạo với seed `INIT_SEED` (K9).
 
+    `revision` ghim bản trên Hugging Face (None = bản mới nhất), dùng khi mã hóa tin mới (#65).
     Trả (model, khóa thiếu, SHA-256 của các tensor được khởi tạo ngẫu nhiên hoặc None). RNG chung không bị đổi.
     """
     import torch
@@ -85,7 +87,8 @@ def load_encoder(backbone: str, device: str = "cpu") -> tuple[Any, list[str], st
 
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(INIT_SEED)
-        model, info = AutoModel.from_pretrained(backbone, torch_dtype=torch.float32, output_loading_info=True)
+        model, info = AutoModel.from_pretrained(backbone, revision=revision, torch_dtype=torch.float32,
+                                                output_loading_info=True)
     missing = sorted(info.get("missing_keys", []))
     bad = [k for k in missing if not k.startswith(ALLOWED_MISSING_PREFIX)]
     if bad:

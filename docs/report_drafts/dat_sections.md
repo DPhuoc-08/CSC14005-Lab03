@@ -8,11 +8,13 @@ Ready to paste into Prism (IEEE template). Word counts are checked against issue
 
 We select *Abnormal job postings detection with explanation on Vietnamese job hunter platforms* by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do, published in *Neural Computing and Applications* (Springer, Vol. 38, Article 445, 2026; DOI: `10.1007/s00521-026-12153-5`). In the 2025 SCImago Journal & Country Rank, the journal is Q1 in Artificial Intelligence (99 of 549) and Software (79 of 527). It has an SJR of 1.067 and an H-index of 166 (checked 26 November 2026).
 
-We chose this paper for three reasons. First, it introduces ViReCAX, a new Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it explicitly evaluates three batch online-learning strategies (S1–S3) alongside public reference code (`quocnguyenx43/ViReCAX`), enabling controlled CPU/GPU reproduction under frozen encoder embeddings. Third, the authors' online results show pronounced version-to-version F1 oscillation and single-seed evaluation, leaving clear room for continual-learning improvements (experience replay and EMA weight averaging) and cross-dataset validation on EMSCAD.
+We chose this paper for three reasons. First, it introduces ViReCAX, a Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it evaluates three batch online-learning strategies (S1–S3) and releases reference code (`quocnguyenx43/ViReCAX`), enabling controlled reproduction under frozen encoder embeddings. Third, the results motivate testing how development-set model selection behaves across updates and datasets before using S2 in a proposed moderation queue.
 
 ---
 
-## Issue #9 (`L-P1`) — §II Related Work (406 words; limit ≤ 600)
+## Issue #9 (`L-P1`) — §II-A Related Research (limit ≤ 450 words)
+
+For §II-B and its BibTeX entries, see [Existing Moderation Workflows](existing_solutions.md).
 
 Research related to our study falls into three main lines, alongside the baseline architectures benchmarked in the target paper.
 
@@ -20,7 +22,7 @@ Research related to our study falls into three main lines, alongside the baselin
 
 **Aspect-Level Verification and Explainable NLP.** Aspect-Based Sentiment Analysis (ABSA/ACSA; SemEval-2016 Task 5, Pontiki et al., 2016) and Vietnamese ABSA (UIT-ViSD4SA; Thanh et al., 2021) evaluate sentiment per predefined category. For model interpretability, post-hoc attribution methods such as LIME (Ribeiro et al., 2016) and SHAP (Lundberg & Lee, 2017) estimate local feature importance, whereas rationale-based supervision (Zaidan et al., 2007) embeds human-understandable evidence directly into training annotations.
 
-**Online and Continual Learning.** Under streaming data and concept drift (Gama et al., 2014), incremental learning updates models sequentially without full retraining (Vakili & Karimi, 2021), trading off plasticity against catastrophic forgetting. To stabilize continual updates, experience replay retains a small buffer of past samples for rehearsal (Chaudhry et al., 2019; Rolnick et al., 2019), while Polyak/stochastic weight averaging smooths parameter trajectories across checkpoints (Izmailov et al., 2018).
+**Online and Continual Learning.** Under streaming data and concept drift (Gama et al., 2014), incremental learning updates models sequentially without full retraining (Vakili & Karimi, 2021). Updates may improve adaptation while degrading performance on earlier examples. This trade-off motivates comparing the paper's immediate promotion and development-set selection strategies on each benchmark.
 
 **Paper Comparison Models.** For Task 1 and Task 2 classification (Table 12 of Nguyen et al., 2026), the paper benchmarks six pretrained transformers: monolingual Vietnamese encoders PhoBERT (Nguyen & Nguyen, 2020), ViSoBERT (Nguyen et al., 2023), and CafeBERT (Do et al., 2024), alongside multilingual encoders mBERT (Devlin et al., 2019), XLM-R (Conneau et al., 2020), and DistilBERT (Sanh et al., 2019); PhoBERT, CafeBERT, mBERT, and XLM-R are evaluated only in their base form (fully connected head), whereas ViSoBERT and DistilBERT are additionally evaluated with LSTM and CNN classifier heads. For Task 3 explanation generation, it evaluates ViT5 (Phan et al., 2022) and BARTpho (Tran et al., 2021).
 
@@ -365,11 +367,13 @@ Using stratified splitting (`seed=0`), we partition the deduplicated corpus 70/1
 
 ---
 
-## Issue #23 (`L-R2`) — §V-B EMSCAD Results Template (97 prose words, 142 non-table words; limit ≤ 300; awaiting #19 runs)
+## Issue #23 (`L-R2`) — §V-B EMSCAD Results Template (limit ≤ 300 words; awaiting #19 runs)
 
-> **Status:** Draft template pending #19 (`configs/emscad/*.yaml`, 27 runs on CPU/Kaggle, and GL3 `--unlock-test --dataset emscad`). Use `(dev)` in caption for the 06/12 draft and replace with unlocked `test` numbers from `reports/facts.yaml` at GL3/09/12.
+> **Status:** Draft pending the 21 baseline runs in #19. Use dev values for the 06/12 draft. Replace them with test values from `reports/facts.yaml` for the 09/12 revision after the authorized EMSCAD unlock.
 
-Table X reports Macro F1, `FAKE`-class F1, and PR-AUC (mean ± std across seeds `{0, 1, 2}`) on EMSCAD for offline training and online strategies S1–S3 with $E \in \{1, 5\}$, together with replay and EMA improvements.
+The table compares offline 100% with S1–S3 at $E \in \{1, 5\}$ on EMSCAD. We report Macro F1, `FAKE`-class F1 and PR-AUC as mean ± standard deviation across seeds 0, 1 and 2. Offline 100% uses all retained training examples, including both initialization and stream batches.
+
+**Table caption for the 06/12 draft.** EMSCAD baseline performance on the development split (mean ± standard deviation across three seeds).
 
 | Method | Macro F1 (%) | FAKE F1 (%) | PR-AUC (%) |
 |---|---:|---:|---:|
@@ -380,8 +384,6 @@ Table X reports Macro F1, `FAKE`-class F1, and PR-AUC (mean ± std across seeds 
 | S2 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
 | S3 ($E=1$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
 | S3 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| Replay (main improvement) | *TODO (#14 / #19)* | *TODO (#14 / #19)* | *TODO (#14 / #19)* |
-| EMA (main improvement) | *TODO (#15 / #19)* | *TODO (#15 / #19)* | *TODO (#15 / #19)* |
 
 *(Required G-10 / #19 comparability disclaimer — keep verbatim in §V-B):*
 EMSCAD results cannot be compared numerically against ViReCAX because the two benchmarks differ fundamentally in language (English vs. Vietnamese), label cardinality (binary `REAL`/`FAKE` vs. three-class `CLEAN`/`WARNING`/`SEEDING`), and class balance (4.87% positive `FAKE` postings vs. a substantially more balanced three-class distribution in ViReCAX). Consequently, cross-dataset evaluation assesses whether strategy rankings and improvement trends transfer qualitatively rather than comparing raw F1 magnitudes.

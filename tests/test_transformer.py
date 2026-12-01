@@ -145,3 +145,41 @@ def test_cnn_head_matches_original_layers(cache):
     shapes = [tuple(p.shape) for p in head.parameters()]
     assert shapes == [(64, 1, 64), (64,), (32, 64, 32), (32,), (512, 32), (512,),
                       (256, 512), (256,), (C, 256), (C,)]
+
+
+# ---------------------------------------------------------------- tin ngoài cache (#65)
+def _synthetic_post():
+    from lab03.data import virecax
+
+    values = {"tiêu đề": "nhan vien kho", "mô tả": "lam hai ca"}
+    return "[CLS] " + " ".join(f"{c}: {values.get(c, '')} [SEP]" for c, _ in virecax.FIELDS)
+
+
+def _fake_encoder(texts):
+    return np.ones((len(texts), DIM), dtype=np.float32)
+
+
+def test_encoder_does_not_change_the_cached_path(cache, toy):
+    _, texts, labels = toy
+
+    def never(_):
+        raise AssertionError("encoder must not be called for cached texts")
+
+    def run(**kwargs):
+        learner = TransformerLearner(cache, C, seed=0, **kwargs)
+        learner.fit(texts, labels, epochs=2)
+        return learner.predict_proba(texts)
+
+    np.testing.assert_array_equal(run(), run(encoder=never))
+
+
+def test_uncached_post_gets_three_probabilities_and_can_be_learned(cache, toy):
+    _, texts, labels = toy
+    learner = TransformerLearner(cache, C, encoder=_fake_encoder)
+    new = _synthetic_post()
+    probs = learner.predict_proba([texts[0], new])
+    assert probs.shape == (2, C)
+    np.testing.assert_allclose(probs.sum(axis=1), 1.0, atol=1e-6)
+    before = learner.snapshot()
+    learner.fit([new, texts[1]], [1, int(labels[1])], epochs=1)
+    assert any(not torch.equal(before[k], v) for k, v in learner.snapshot().items())

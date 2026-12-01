@@ -1,0 +1,3 @@
+# App kiểm duyệt (#68). Cài thêm: pip install -r requirements.txt -r requirements-app.txt
+# Chế độ mô hình thật cần thêm requirements-gpu.txt (torch, transformers); chạy được trên CPU.
+gradio>=5,<6
