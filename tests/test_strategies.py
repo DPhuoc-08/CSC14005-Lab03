@@ -192,6 +192,7 @@ def test_run_end_to_end_never_opens_test_labels(lab_root, monkeypatch):
     assert saved["seed"] == 0 and len(saved["manifest_sha256"]) == 64
     meta = yaml.safe_load((out / "meta.yaml").read_text(encoding="utf-8"))
     assert {"commit", "python", "libraries", "machine"} <= set(meta)
+    assert {"system", "machine", "processor", "cpu_model", "cpu_count"} <= set(meta["machine"])  # C1 (#69)
     assert "commit" not in saved  # môi trường không làm đổi run_id
     assert len(pd.read_csv(out / "versions.csv")) == N_BATCHES + 1
     with pytest.raises(FileExistsError):
@@ -207,3 +208,34 @@ def test_run_rejects_dotted_name(lab_root):
     bad.write_text(yaml.safe_dump({**CFG, "strategy": "s1", "name": "ema_e5_a0.7"}), encoding="utf-8")
     with pytest.raises(ValueError):
         run_mod.run(bad, seed=0)
+
+
+# ---------------------------------------------------------------- tên CPU cho C1 (#69)
+CPUINFO = """processor\t: 0
+vendor_id\t: GenuineIntel
+model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz
+flags\t\t: fpu vme
+
+processor\t: 1
+model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz
+"""
+
+
+def test_cpu_model_reads_linux_cpuinfo(tmp_path, monkeypatch):
+    from lab03 import run as run_mod
+    monkeypatch.setattr(run_mod.platform, "system", lambda: "Linux")
+    path = tmp_path / "cpuinfo"
+    path.write_text(CPUINFO, encoding="utf-8")
+    assert run_mod.cpu_model(path) == "Intel(R) Xeon(R) CPU @ 2.20GHz"
+    path.write_text("processor\t: 0\nmodel name\t:   \n", encoding="utf-8")  # có khóa nhưng rỗng
+    assert run_mod.cpu_model(path) is None
+    assert run_mod.cpu_model(tmp_path / "missing") is None  # không đọc được thì None, không ném lỗi
+
+
+def test_cpu_model_other_systems(monkeypatch):
+    from lab03 import run as run_mod
+    monkeypatch.setattr(run_mod.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(run_mod.platform, "processor", lambda: "Intel64 Family 6 Model 154")
+    assert run_mod.cpu_model() == "Intel64 Family 6 Model 154"
+    monkeypatch.setattr(run_mod.platform, "system", lambda: "Plan9")
+    assert run_mod.cpu_model() is None
