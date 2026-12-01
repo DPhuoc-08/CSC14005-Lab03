@@ -133,8 +133,6 @@ def test_cache_with_mismatched_ids_is_rejected(tmp_path, cache):
 
 
 def test_heads(cache):
-    with pytest.raises(NotImplementedError):
-        TransformerLearner(cache, C, head="lstm")
     with pytest.raises(ValueError):
         TransformerLearner(cache, C, head="nope")
 
@@ -183,3 +181,91 @@ def test_uncached_post_gets_three_probabilities_and_can_be_learned(cache, toy):
     before = learner.snapshot()
     learner.fit([new, texts[1]], [1, int(labels[1])], epochs=1)
     assert any(not torch.equal(before[k], v) for k, v in learner.snapshot().items())
+
+
+# ---------------------------------------------------------------- đầu LSTM (#30, L-E5)
+def test_lstm_implements_learner_protocol(cache, toy):
+    learner = TransformerLearner(cache, C, head="lstm")
+    assert isinstance(learner, Learner)
+    probs = learner.predict_proba(toy[1])
+    assert probs.shape == (N, C)
+    np.testing.assert_allclose(probs.sum(axis=1), 1.0, atol=1e-6)
+
+
+def test_lstm_head_matches_original_layers(cache):
+    """Kích thước từng tầng theo bảng Tham số của #30: LSTM 768->128, LSTM 128->128, 128->512->256->C."""
+    head = TransformerLearner(cache, C, head="lstm").head
+    shapes = [tuple(p.shape) for p in head.parameters()]
+    assert shapes == [(512, DIM), (512, 128), (512,), (512,),      # LSTM 1: w_ih, w_hh, b_ih, b_hh (4 cổng x 128)
+                      (512, 128), (512, 128), (512,), (512,),      # LSTM 2
+                      (512, 128), (512,), (256, 512), (256,), (C, 256), (C,)]
+
+
+def test_lstm_d14_minibatch_is_one_sequence(cache, toy):
+    """D14: đổi tin 0 của một minibatch thì xác suất của tin 1 đổi, vì LSTM nhận (B, 768) như một chuỗi dài B."""
+    vectors, texts, _ = toy
+    learner = TransformerLearner(cache, C, head="lstm", seed=0)
+    learner.head.eval()
+    x = torch.from_numpy(vectors[:32].copy())
+    x2 = x.clone()
+    x2[0] = torch.from_numpy(vectors[40])  # thay tin 0 bằng tin khác
+    with torch.no_grad():
+        a, b = learner.head(x), learner.head(x2)
+    assert not torch.allclose(a[0], b[0])
+    assert not torch.allclose(a[1], b[1]), "D14 not reproduced: post 1 did not react to post 0"
+    # Đối chứng: đầu CNN độc lập từng tin, tin 1 không đổi.
+    cnn = TransformerLearner(cache, C, head="cnn", seed=0).head.eval()
+    with torch.no_grad():
+        assert torch.allclose(cnn(x)[1], cnn(x2)[1])
+
+
+def test_lstm_is_causal_within_minibatch(cache, toy):
+    """LSTM một chiều: tin 0 không phụ thuộc tin đứng sau nó, nên đổi tin 5 chỉ đổi tin 5 trở đi."""
+    vectors, _, _ = toy
+    head = TransformerLearner(cache, C, head="lstm", seed=0).head.eval()
+    x = torch.from_numpy(vectors[:32].copy())
+    x2 = x.clone()
+    x2[5] = torch.from_numpy(vectors[40])
+    with torch.no_grad():
+        a, b = head(x), head(x2)
+    assert torch.allclose(a[:5], b[:5])
+    assert not torch.allclose(a[5], b[5])
+
+
+def test_lstm_predict_uses_dataset_order_minibatch_32(cache, toy):
+    """predict_proba chia theo thứ tự dữ liệu, minibatch 32, không xáo (như `evaluate` với shuffle=False)."""
+    vectors, texts, _ = toy
+    learner = TransformerLearner(cache, C, head="lstm", seed=0)
+    got = learner.predict_proba(texts)
+    learner.head.eval()
+    x = torch.from_numpy(vectors)
+    with torch.no_grad():
+        expected = torch.cat([learner.head(x[s:s + 32]) for s in range(0, N, 32)]).double().exp().numpy()
+    np.testing.assert_allclose(got, expected, atol=1e-7)
+    # đổi thứ tự đầu vào thì xác suất của cùng một tin đổi (không còn độc lập từng tin)
+    rev = learner.predict_proba(texts[::-1])[::-1]
+    assert not np.allclose(rev, got)
+
+
+def test_lstm_fit_reduces_loss_and_snapshot_restore(cache, toy):
+    _, texts, labels = toy
+    learner = TransformerLearner(cache, C, head="lstm", seed=0)
+    before = nll(learner, texts, labels)
+    learner.fit(texts, labels, epochs=10)
+    assert nll(learner, texts, labels) < before
+    state, probs = learner.snapshot(), learner.predict_proba(texts)
+    learner.fit(texts, labels, epochs=2)
+    learner.restore(state)
+    np.testing.assert_allclose(learner.predict_proba(texts), probs)
+
+
+def test_lstm_same_seed_same_result(cache, toy):
+    _, texts, labels = toy
+
+    def run(seed):
+        learner = TransformerLearner(cache, C, head="lstm", seed=seed)
+        learner.fit(texts, labels, epochs=2)
+        return learner.predict_proba(texts)
+
+    np.testing.assert_allclose(run(0), run(0))
+    assert not np.allclose(run(0), run(1))

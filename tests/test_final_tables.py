@@ -168,3 +168,13 @@ def test_unlock_log_failure_keeps_test_outputs_private(lab, monkeypatch):
 
     assert not list(paths.reports.rglob('*emscad_test*'))
     assert not (paths.reports / 'facts.yaml').exists()
+
+
+def test_layout_labels_visobert_lstm_rows_and_keeps_distilbert_rows():
+    from types import SimpleNamespace
+    def runs(learner, strategy, e):
+        return [SimpleNamespace(cfg={"learner": learner, "strategy": strategy, "batch_epochs": e})]
+    by_name = {"s1_e1": runs("distilbert-cnn", "s1", 1), "visobert_s1_e1": runs("visobert-lstm", "s1", 1),
+               "visobert_s2_e5": runs("visobert-lstm", "s2", 5)}
+    assert final_tables.layout(by_name) == [("S1, E=1", "s1_e1"), ("S1, E=1 (ViSoBERT-LSTM)", "visobert_s1_e1"),
+                                            ("S2, E=5 (ViSoBERT-LSTM)", "visobert_s2_e5")]

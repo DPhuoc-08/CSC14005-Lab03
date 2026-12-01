@@ -42,6 +42,11 @@ def _epochs_of(runs):
     return runs[0].cfg.get("batch_epochs")
 
 
+def _learner_tag(runs) -> str:
+    """Hậu tố nhãn hàng: DistilBERT-CNN là mô hình mặc định nên không có hậu tố; ViSoBERT-LSTM (#30) có."""
+    return " (ViSoBERT-LSTM)" if runs[0].cfg.get("learner") == "visobert-lstm" else ""
+
+
 def experiment_groups(by_name: dict) -> dict:
     return {name: runs for name, runs in by_name.items() if runs[0].cfg.get("learner") != "dummy"}
 
@@ -52,10 +57,11 @@ def layout(by_name: dict) -> list[tuple[str, str]]:
     rows: list[tuple[str, str]] = []
     if OFFLINE20 in by_name:
         rows.append(("Offline 20% (v0)", OFFLINE20))
-    rows += [("Offline 100%", n) for n, r in sorted(by_name.items()) if n != OFFLINE20 and _strategy_of(r) == "offline"]
+    rows += [("Offline 100%" + _learner_tag(r), n) for n, r in sorted(by_name.items())
+             if n != OFFLINE20 and _strategy_of(r) == "offline"]
     for strat in ("s1", "s2", "s3"):
         for epochs in (1, 5):
-            rows += [(f"{strat.upper()}, E={epochs}", n) for n, r in sorted(by_name.items())
+            rows += [(f"{strat.upper()}, E={epochs}" + _learner_tag(r), n) for n, r in sorted(by_name.items())
                      if _strategy_of(r) == strat and _epochs_of(r) == epochs]
     return rows
 

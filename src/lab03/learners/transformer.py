@@ -21,7 +21,8 @@ import numpy as np
 
 from lab03.learners.encoder import Encoder, gather_vectors
 
-PREDICT_BATCH = 256  # chỉ ảnh hưởng tốc độ, không ảnh hưởng kết quả (eval, không dropout)
+PREDICT_BATCH = 256  # chỉ ảnh hưởng tốc độ, không ảnh hưởng kết quả (eval, không dropout) với đầu độc lập từng tin
+COUPLED_HEADS = ("lstm",)  # đầu mà các tin trong một lô ảnh hưởng nhau (D14), nên predict dùng đúng minibatch
 
 
 def text_sha1(text: str) -> str:
@@ -63,10 +64,40 @@ def _build_cnn(dim: int, n_classes: int):
 
 
 def _build_lstm(dim: int, n_classes: int):
-    raise NotImplementedError("Head 'lstm' is not implemented yet (see L-E5, #30)")
+    """Đầu LSTM đúng `baseline/models.py:74-83, 95-128` (ViSoBERT-LSTM của paper).
+
+    Giữ nguyên hành vi của code gốc (D14): đầu vào (B, dim) là tensor 2 chiều, nên `nn.LSTM` coi nó là MỘT
+    chuỗi không có batch, dài B và mỗi bước có `dim` đặc trưng. Cả minibatch là một chuỗi, nên kết quả của
+    tin i phụ thuộc vào các tin đứng trước nó trong cùng minibatch (và LSTM đọc theo thứ tự đó). Vì vậy
+    `predict_proba` phải chia theo thứ tự tập dữ liệu với minibatch 32, không xáo.
+    """
+    from torch import nn
+
+    class FirstOutput(nn.Module):
+        """Lấy `output` của LSTM, bỏ `(h_n, c_n)`."""
+
+        def __init__(self, lstm: nn.LSTM):
+            super().__init__()
+            self.lstm = lstm
+
+        def forward(self, x):
+            return self.lstm(x)[0]
+
+    return nn.Sequential(
+        FirstOutput(nn.LSTM(dim, 128, num_layers=1, batch_first=True)),   # (B, dim) -> (B, 128)
+        FirstOutput(nn.LSTM(128, 128, num_layers=1, batch_first=True)),   # (B, 128) -> (B, 128)
+        nn.Linear(128, 512),
+        nn.Dropout(0.4),
+        nn.ReLU(),
+        nn.Linear(512, 256),
+        nn.Dropout(0.4),
+        nn.ReLU(),
+        nn.Linear(256, n_classes),
+        nn.LogSoftmax(dim=1),
+    )
 
 
-# Thêm đầu mới (ví dụ lstm ở #30) chỉ cần thêm một builder vào bảng này.
+# Thêm đầu mới chỉ cần thêm một builder vào bảng này (lstm: #30).
 _HEAD_BUILDERS: dict[str, Callable[[int, int], Any]] = {"cnn": _build_cnn, "lstm": _build_lstm}
 
 
@@ -190,10 +221,13 @@ class TransformerLearner:
             return np.zeros((0, self.n_classes))
         x = self._features(texts)
         self.head.eval()
+        # Đầu CNN tính từng tin độc lập nên chia lô tùy ý. Đầu LSTM coi cả lô là một chuỗi (D14), nên phải
+        # chia đúng minibatch của code gốc (evaluate: shuffle=False), nếu không xác suất đổi theo cách chia.
+        step = self.minibatch if self.head_name in COUPLED_HEADS else PREDICT_BATCH
         out = []
         with torch.no_grad():
-            for start in range(0, len(x), PREDICT_BATCH):
-                out.append(self.head(x[start:start + PREDICT_BATCH]).double().exp())
+            for start in range(0, len(x), step):
+                out.append(self.head(x[start:start + step]).double().exp())
         return torch.cat(out).numpy()
 
     def snapshot(self) -> dict[str, Any]:
