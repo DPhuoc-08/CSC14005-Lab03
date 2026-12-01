@@ -33,8 +33,9 @@ MAX_TEXT_BYTES = 5_000_000
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Số di động Việt Nam: 0[35789]xxxxxxxx hoặc +84/84[35789]xxxxxxxx, cho phép cách/gạch/chấm giữa các nhóm.
 PHONE = re.compile(r"(?<![\w.])(?:\+?84|0)[\s.-]?[35789](?:[\s.-]?\d){8}(?![\w]|\.\d)")
-# "người liên hệ: <tên>" (G-09). Cho phép rỗng, `<XXX>`, `[SEP]`, `***`, `XXX` và giá trị giả `value-N` của dữ liệu tổng hợp.
-CONTACT = re.compile(r"người liên hệ:[ \t]*(?P<name>[^\s<\[*]\S*)", re.IGNORECASE)
+# "người liên hệ: <tên>" (G-09). Tên phải bắt đầu bằng một chữ cái: rỗng, `<XXX>`, `[SEP]`, `***`, dấu câu/dấu nháy và số
+# (SĐT đã che như `09XXXXXX08`) không bị báo. `XXX` và giá trị giả `value-N` của dữ liệu tổng hợp cũng được cho qua.
+CONTACT = re.compile(r"người liên hệ:[ \t]*(?P<name>[^\W\d_]\S*)", re.IGNORECASE)
 CONTACT_MASKED = re.compile(r"(?:x+|value-\d+)\W*", re.IGNORECASE)
 # Trọng số học từ ViReCAX và ví dụ cục bộ không được vào zip (#73, #26).
 FORBIDDEN_DIRS = ("cache", "checkpoints", "app_state", "examples_local")

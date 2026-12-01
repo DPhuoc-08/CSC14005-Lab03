@@ -204,11 +204,14 @@ def test_valid_external_pdf_does_not_mask_different_packaged_pdf(tmp_path):
 # Mẫu "người liên hệ: " (G-09): chỉ tên không che mới bị báo.
 @pytest.mark.parametrize("text,kinds", [
     ("người liên hệ: " + "Nguyễn Văn A", ["contact"]),
-    ("Người liên hệ:Trần B", ["contact"]),
+    ("Người liên hệ:" + "Trần B", ["contact"]),
     ("người liên hệ: <XXX> [SEP] số lượng tuyển: 3", []),
     ("người liên hệ: [SEP] số lượng tuyển: 3", []),
     ("người liên hệ: \nsố lượng tuyển: 3", []),
     ("người liên hệ: ", []),
+    ("người liên hệ: 09XXXXXX08", []),                     # SĐT đã che sẵn (53 lần trong dev ViReCAX)
+    ('người liên hệ: ", "', []),                           # dấu nháy/dấu câu trong mã nguồn, không phải tên
+    ("người liên hệ: \\nsố lượng", []),                    # `\n` ở dạng chữ trong mã nguồn
     ("người liên hệ: XXX", []),
     ("người liên hệ: ***", []),
     ("người liên hệ: value-10 [SEP] năm sinh:", []),       # dữ liệu tổng hợp của test
@@ -221,6 +224,25 @@ def test_pii_contact_name(text, kinds):
 def test_pii_contact_name_is_masked_in_detail():
     c = cs.check_pii({"zip:code/a.md": "người liên hệ: " + "Nguyễn Văn A"})
     assert c["status"] == "FAIL" and "contact" in c["detail"] and "Nguyễn" not in c["detail"]
+
+
+def test_repository_text_files_pass_pii_gate():
+    """Repo đóng gói như khi nộp không được tự FAIL `pii`: quét mọi file văn bản được Git theo dõi (#24)."""
+    import subprocess
+    root = SCRIPT.parents[1]
+    try:
+        names = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True,
+                               check=True).stdout.split("\0")
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("not a Git checkout")
+    sources = {}
+    for name in filter(None, names):
+        f = root / name
+        if f.suffix.lower() in cs.TEXT_SUFFIXES and f.is_file() and f.stat().st_size <= cs.MAX_TEXT_BYTES:
+            sources[name] = f.read_text(encoding="utf-8", errors="replace")
+    assert sources
+    c = cs.check_pii(sources)
+    assert c["status"] == "PASS", c["detail"]
 
 
 def test_forbidden_weights_and_local_examples():
