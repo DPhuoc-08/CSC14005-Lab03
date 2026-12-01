@@ -220,7 +220,8 @@ def offline20_group(by_name: dict[str, list[Run]]) -> list[Run]:
 
     Mọi chiến lược online dùng chung bước huấn luyện v0, nên lấy từ S1 là đủ. Trả [] nếu chưa có run S1.
     """
-    s1 = [(n, rs) for n, rs in sorted(final_tables.experiment_groups(by_name).items()) if rs[0].cfg.get("strategy") == "s1"]
+    s1 = [(n, rs) for n, rs in sorted(final_tables.experiment_groups(by_name).items()) if rs[0].cfg.get("strategy") == "s1"
+          and rs[0].cfg.get("learner") != "visobert-lstm"]  # v0 tham chiếu là của DistilBERT-CNN
     if not s1:
         return []
     _, members = next(((n, rs) for n, rs in s1 if rs[0].cfg.get("batch_epochs") == 1), s1[0])

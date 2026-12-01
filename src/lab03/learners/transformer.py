@@ -1,7 +1,7 @@
 """Learner transformer: đầu CNN của DistilBERT-CNN học trên vector đã cache (issue #8, L-M1b · Khang).
 
-Encoder DistilBERT bị đóng băng và đã được tính một lần ở `lab03.embed` (#28), nên ở đây chỉ còn
-đầu CNN nhỏ được huấn luyện, chạy được trên CPU. Kiến trúc theo `baseline/models.py:84-128` của paper.
+Encoder (DistilBERT hoặc ViSoBERT) bị đóng băng và đã được tính một lần ở `lab03.embed` (#28), nên ở đây chỉ còn
+đầu nhỏ được huấn luyện, chạy được trên CPU: `cnn` (`baseline/models.py:84-128`) hoặc `lstm` (#30, giữ D14).
 
 Văn bản ngoài cache chỉ chấm được khi truyền `encoder` (#65, `learners/encoder.py`).
 
@@ -21,7 +21,8 @@ import numpy as np
 
 from lab03.learners.encoder import Encoder, gather_vectors
 
-PREDICT_BATCH = 256  # chỉ ảnh hưởng tốc độ, không ảnh hưởng kết quả (eval, không dropout)
+PREDICT_BATCH = 256  # chỉ ảnh hưởng tốc độ, không ảnh hưởng kết quả (eval, không dropout) với đầu độc lập từng tin
+COUPLED_HEADS = ("lstm",)  # đầu mà các tin trong một lô ảnh hưởng nhau (D14), nên predict dùng đúng minibatch
 
 
 def text_sha1(text: str) -> str:
@@ -63,10 +64,44 @@ def _build_cnn(dim: int, n_classes: int):
 
 
 def _build_lstm(dim: int, n_classes: int):
-    raise NotImplementedError("Head 'lstm' is not implemented yet (see L-E5, #30)")
+    """Đầu LSTM đúng `baseline/models.py:74-83, 95-128` (ViSoBERT-LSTM của paper).
+
+    Giữ nguyên hành vi của code gốc (D14): đầu vào (B, dim) là tensor 2 chiều, nên `nn.LSTM` coi nó là MỘT
+    chuỗi không có batch, dài B và mỗi bước có `dim` đặc trưng. Cả minibatch là một chuỗi, nên kết quả của
+    tin i phụ thuộc vào các tin đứng trước nó trong cùng minibatch (và LSTM đọc theo thứ tự đó). Vì vậy
+    `predict_proba` phải chia theo thứ tự tập dữ liệu với minibatch 32, không xáo.
+
+    Giới hạn khi so với Bảng 16: thứ tự không xáo lấy từ baseline offline (`baseline/functions.py:evaluate`);
+    hệ thống online đã công bố (`system/processor/model_2n.py:378-398, 595-621`) chấm dev/test bằng `DataLoader`
+    có `shuffle=True` (minibatch 32), và `system/config.yaml` đặt `cls_padding: 400` cho ViSoBERT (cache dùng 512).
+    """
+    from torch import nn
+
+    class FirstOutput(nn.Module):
+        """Lấy `output` của LSTM, bỏ `(h_n, c_n)`."""
+
+        def __init__(self, lstm: nn.LSTM):
+            super().__init__()
+            self.lstm = lstm
+
+        def forward(self, x):
+            return self.lstm(x)[0]
+
+    return nn.Sequential(
+        FirstOutput(nn.LSTM(dim, 128, num_layers=1, batch_first=True)),   # (B, dim) -> (B, 128)
+        FirstOutput(nn.LSTM(128, 128, num_layers=1, batch_first=True)),   # (B, 128) -> (B, 128)
+        nn.Linear(128, 512),
+        nn.Dropout(0.4),
+        nn.ReLU(),
+        nn.Linear(512, 256),
+        nn.Dropout(0.4),
+        nn.ReLU(),
+        nn.Linear(256, n_classes),
+        nn.LogSoftmax(dim=1),
+    )
 
 
-# Thêm đầu mới (ví dụ lstm ở #30) chỉ cần thêm một builder vào bảng này.
+# Thêm đầu mới chỉ cần thêm một builder vào bảng này (lstm: #30).
 _HEAD_BUILDERS: dict[str, Callable[[int, int], Any]] = {"cnn": _build_cnn, "lstm": _build_lstm}
 
 
@@ -190,10 +225,13 @@ class TransformerLearner:
             return np.zeros((0, self.n_classes))
         x = self._features(texts)
         self.head.eval()
+        # Đầu CNN tính từng tin độc lập nên chia lô tùy ý. Đầu LSTM coi cả lô là một chuỗi (D14), nên phải
+        # chia đúng minibatch của code gốc (evaluate: shuffle=False), nếu không xác suất đổi theo cách chia.
+        step = self.minibatch if self.head_name in COUPLED_HEADS else PREDICT_BATCH
         out = []
         with torch.no_grad():
-            for start in range(0, len(x), PREDICT_BATCH):
-                out.append(self.head(x[start:start + PREDICT_BATCH]).double().exp())
+            for start in range(0, len(x), step):
+                out.append(self.head(x[start:start + step]).double().exp())
         return torch.cat(out).numpy()
 
     def snapshot(self) -> dict[str, Any]:

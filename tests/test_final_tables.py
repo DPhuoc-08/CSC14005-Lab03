@@ -168,3 +168,55 @@ def test_unlock_log_failure_keeps_test_outputs_private(lab, monkeypatch):
 
     assert not list(paths.reports.rglob('*emscad_test*'))
     assert not (paths.reports / 'facts.yaml').exists()
+
+
+def test_layout_labels_visobert_lstm_rows_and_keeps_distilbert_rows():
+    from types import SimpleNamespace
+    def runs(learner, strategy, e):
+        return [SimpleNamespace(cfg={"learner": learner, "strategy": strategy, "batch_epochs": e})]
+    by_name = {"s1_e1": runs("distilbert-cnn", "s1", 1), "visobert_s1_e1": runs("visobert-lstm", "s1", 1),
+               "visobert_s2_e5": runs("visobert-lstm", "s2", 5)}
+    assert final_tables.layout(by_name) == [("S1, E=1", "s1_e1"), ("S1, E=1 (ViSoBERT-LSTM)", "visobert_s1_e1"),
+                                            ("S2, E=5 (ViSoBERT-LSTM)", "visobert_s2_e5")]
+
+
+def _add_visobert(paths, labels, ds="virecax"):
+    for strategy, e in (("s1", 1), ("s2", 1), ("s2", 5), ("s3", 1)):
+        _add_runs(paths, labels, ds, strategy, {"learner": "visobert-lstm", "name": f"visobert_{strategy}_e{e}",
+                                                "batch_epochs": e})
+
+
+def test_visobert_rows_get_their_own_figure_and_leave_distilbert_selection_alone(lab):
+    """#30: 12 đường không chồng lên một hình; E* và hàng offline 20% chỉ lấy từ DistilBERT-CNN."""
+    paths, labels = lab
+    report.generate(paths, n_boot=50)
+    e_before = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))["_meta"]["e_star"]
+    _add_visobert(paths, labels)
+    runs = report.load_runs(paths)
+    by_name = {}
+    for r in runs:
+        by_name.setdefault(r.name, []).append(r)
+    report.generate(paths, n_boot=50)
+    figs = paths.reports / "figures"
+    assert (figs / "main_virecax_dev_f1_seed0.png").exists()
+    assert (figs / "main_virecax_dev_f1_seed0_visobert.png").exists()
+    assert not (figs / "main_emscad_dev_f1_seed0_visobert.png").exists()
+    # offline20 vẫn là v0 của S1 DistilBERT-CNN, E* không đổi khi thêm run ViSoBERT-LSTM
+    off20 = report.offline20_group(by_name)
+    assert {r.id for r in off20} == {r.id for r in by_name["s1_e1"]}
+    facts = yaml.safe_load((paths.reports / "facts.yaml").read_text(encoding="utf-8"))
+    assert facts["virecax.offline20.dev.macro_f1"]["runs"] == facts["virecax.s1_e1.dev.macro_f1"]["runs"]
+    assert facts["_meta"]["e_star"] == e_before
+
+
+def test_optional_visobert_repro_rows_are_dropped_until_runs_exist(lab):
+    paths, labels = lab
+    add_offline(paths, labels, "virecax")
+    spec = [{"row": "S1, E=1", "config": "s1_e1", "version": 53, "paper": {"macro_f1": 0.5}},
+            {"row": "S1, E=1 (ViSoBERT-LSTM)", "config": "visobert_s1_e1", "version": None, "optional": True,
+             "paper": {"macro_f1": 0.5099}}]
+    paths.reports.mkdir(exist_ok=True)
+    (paths.reports / "paper_table16.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
+    report.generate(paths, unlock_dataset="virecax", n_boot=50)
+    df = pd.read_csv(paths.reports / "tables" / "repro_virecax_test.csv")
+    assert df["config"].tolist() == ["s1_e1"]

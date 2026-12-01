@@ -49,6 +49,15 @@ def is_timing(name: str) -> bool:
     return name.endswith(TIMING_SUFFIX)
 
 
+def _is_visobert(runs) -> bool:
+    return runs[0].cfg.get("learner") == "visobert-lstm"
+
+
+def _learner_tag(runs) -> str:
+    """Hậu tố nhãn hàng: DistilBERT-CNN là mô hình mặc định nên không có hậu tố; ViSoBERT-LSTM (#30) có."""
+    return " (ViSoBERT-LSTM)" if _is_visobert(runs) else ""
+
+
 def experiment_groups(by_name: dict) -> dict:
     """Nhóm run thật cho bảng chính: bỏ run dummy và run đo thời gian (chỉ dùng cho bảng C1)."""
     return {name: runs for name, runs in by_name.items()
@@ -61,10 +70,11 @@ def layout(by_name: dict) -> list[tuple[str, str]]:
     rows: list[tuple[str, str]] = []
     if OFFLINE20 in by_name:
         rows.append(("Offline 20% (v0)", OFFLINE20))
-    rows += [("Offline 100%", n) for n, r in sorted(by_name.items()) if n != OFFLINE20 and _strategy_of(r) == "offline"]
+    rows += [("Offline 100%" + _learner_tag(r), n) for n, r in sorted(by_name.items())
+             if n != OFFLINE20 and _strategy_of(r) == "offline"]
     for strat in ("s1", "s2", "s3"):
         for epochs in (1, 5):
-            rows += [(f"{strat.upper()}, E={epochs}", n) for n, r in sorted(by_name.items())
+            rows += [(f"{strat.upper()}, E={epochs}" + _learner_tag(r), n) for n, r in sorted(by_name.items())
                      if _strategy_of(r) == strat and _epochs_of(r) == epochs]
     return rows
 
@@ -113,13 +123,17 @@ def load_repro_spec(reports: Path, dataset: str, split: str, by_name: dict) -> l
     if not isinstance(spec, list):
         raise SystemExit("paper_table16.yaml: expected a list of rows")
     real_runs = experiment_groups(by_name)
+    kept = []
     for i, item in enumerate(spec, start=1):
         if (not isinstance(item, dict) or not isinstance(item.get("row"), str)
                 or not isinstance(item.get("config"), str) or not isinstance(item.get("paper"), dict)):
             raise SystemExit(f"paper_table16.yaml: invalid row {i}; expected row, config and paper")
         name = item["config"]
         if name not in real_runs:
+            if item.get("optional") is True:  # hàng ViSoBERT-LSTM (#30, việc "nên có"): chưa chạy thì bỏ hàng, không lỗi
+                continue
             raise SystemExit(f"paper_table16.yaml: config {name!r} has no experimental runs")
+        kept.append(item)
         version = item.get("version")
         if version is not None and (type(version) is not int or version < 1):
             raise SystemExit(f"paper_table16.yaml: version in row {i} must be a positive integer")
@@ -128,7 +142,7 @@ def load_repro_spec(reports: Path, dataset: str, split: str, by_name: dict) -> l
                 raise SystemExit(f"paper_table16.yaml: unknown metric {key!r} in row {i}")
             if value is not None and (type(value) not in (int, float) or not 0 <= value <= 1):
                 raise SystemExit(f"paper_table16.yaml: {key} in row {i} must be between 0 and 1")
-    return spec
+    return kept
 
 
 def write_repro(out: Path, dataset: str, split: str, table: dict, spec: list | None) -> None:
@@ -154,7 +168,8 @@ def write_repro(out: Path, dataset: str, split: str, table: dict, spec: list | N
            ["Row", "Paper version"] + [f"{HEADER[k]} (ours / paper)" for k in REPRO_METRICS], md)
 
 
-def write_f1_figure(out: Path, dataset: str, split: str, plots: dict, names: list[str], labels: dict) -> None:
+def write_f1_figure(out: Path, dataset: str, split: str, plots: dict, names: list[str], labels: dict,
+                    suffix: str = "") -> None:
     """Seed 0 của từng cấu hình trong bảng chính (trừ offline): bản ứng viên bên trái, mô hình phục vụ bên phải."""
     out.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
@@ -173,7 +188,7 @@ def write_f1_figure(out: Path, dataset: str, split: str, plots: dict, names: lis
     if axes[1].lines:
         axes[1].legend(fontsize=6, ncol=2)
     fig.tight_layout()
-    fig.savefig(out / f"main_{dataset}_{split}_f1_seed0.png", dpi=150)
+    fig.savefig(out / f"main_{dataset}_{split}_f1_seed0{suffix}.png", dpi=150)
     plt.close(fig)
 
 
@@ -188,4 +203,9 @@ def write_all(reports: Path, dataset: str, split: str, table: dict, plots: dict,
     write_diag(tables, dataset, split, table, names)
     write_repro(tables, dataset, split, table, repro_spec)
     labels = {n: lab for lab, n in layout(by_name)}
-    write_f1_figure(figures, dataset, split, plots, [n for n in names if _strategy_of(by_name[n]) != "offline"], labels)
+    online = [n for n in names if _strategy_of(by_name[n]) != "offline"]
+    # Hình chính chỉ có DistilBERT-CNN; ViSoBERT-LSTM (#30) có hình riêng để khỏi chồng 12 đường lên nhau.
+    write_f1_figure(figures, dataset, split, plots, [n for n in online if not _is_visobert(by_name[n])], labels)
+    if any(_is_visobert(by_name[n]) for n in online):
+        write_f1_figure(figures, dataset, split, plots, [n for n in online if _is_visobert(by_name[n])], labels,
+                        "_visobert")
