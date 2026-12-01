@@ -130,9 +130,7 @@ def test_serving_versions():
     # v0 luôn được nhận dù accepted=0
     assert metrics.serving_versions(df, "s2").tolist() == [0, 1, 1, 1, 4, 4]
     assert metrics.serving_versions(df, "s3").tolist() == [0, 1, 1, 1, 4, 4]
-    assert metrics.serving_versions(df, "replay").tolist() == [0, 1, 1, 1, 4, 4]
     assert metrics.serving_versions(df, "s1").tolist() == [0, 1, 2, 3, 4, 5]
-    assert metrics.serving_versions(df, "ema").tolist() == [0, 1, 2, 3, 4, 5]
 
 
 def test_paired_bootstrap():
@@ -327,8 +325,55 @@ def test_dummy_and_real_runs_do_not_collide(lab):
             lg.log_version(v, 100 * v, accepted=True, f1_dev=0.5, train_sec=0.1)
             lg.save_probs("dev", v, _probs(rng, y_dev, k, 1.0))
             lg.save_probs("test", v, _probs(rng, y_test, k, 1.0))
-    facts = report.generate(paths, n_boot=50)
+    facts = report.generate(paths, n_boot=50, include_dummy=True)
     assert "emscad.s2_e1.dev.macro_f1" in facts and "emscad.s2_e1_dummy.dev.macro_f1" in facts
+    # mặc định: lần chạy giả không vào facts, bảng hay cặp so sánh
+    facts = report.generate(paths, n_boot=50)
+    assert "emscad.s2_e1.dev.macro_f1" in facts
+    assert not [k for k in facts if "dummy" in k]
+
+
+def _add_dummy(paths, labels, ds="emscad", seeds=(0, 1, 2)):
+    y_dev, y_test, k = labels[ds]
+    sha = report._sha256(paths.manifests / f"{ds}.json")
+    rng = np.random.default_rng(6)
+    for seed in seeds:
+        cfg = {"dataset": ds, "strategy": "s2", "batch_epochs": 5, "learner": "dummy", "manifest_sha256": sha}
+        lg = contracts.RunLogger(cfg, seed, root=paths.runs)
+        for v in range(N_VERSIONS):
+            lg.log_version(v, 100 * v, accepted=True, f1_dev=0.5, train_sec=0.1)
+            lg.save_probs("dev", v, _probs(rng, y_dev, k, 1.0))
+            lg.save_probs("test", v, _probs(rng, y_test, k, 1.0))
+
+
+def test_unlock_without_real_runs_fails_and_logs_nothing(lab, monkeypatch):
+    paths, labels = lab
+    import shutil
+    for d in list(paths.runs.iterdir()):  # chỉ giữ run dummy của EMSCAD
+        shutil.rmtree(d)
+    _add_dummy(paths, labels)
+    _guard_test_labels(monkeypatch)
+    with pytest.raises(SystemExit, match="No valid runs"):
+        report.generate(paths, unlock_dataset="emscad", n_boot=50)
+    assert not (paths.reports / report.UNLOCK_LOG).exists()
+    assert not (paths.reports / "facts.yaml").exists()
+
+
+def test_stale_dummy_test_facts_are_dropped_but_real_ones_kept(lab, monkeypatch):
+    paths, labels = lab
+    add_offline(paths, labels, "emscad")
+    report.generate(paths, unlock_dataset="emscad", n_boot=50)
+    facts_path = paths.reports / "facts.yaml"
+    old = yaml.safe_load(facts_path.read_text(encoding="utf-8"))
+    old["emscad.s2_e5_dummy.test.macro_f1"] = {"mean": 0.5}
+    old["emscad.s2_e5_dummy_vs_s1_e5.test.diff_macro_f1"] = {"mean": 0.1}
+    old["emscad.s2_e5_vs_s1_e5_dummy.test.diff_macro_f1"] = {"mean": 0.1}
+    facts_path.write_text(yaml.safe_dump(old, sort_keys=False), encoding="utf-8")
+    _guard_test_labels(monkeypatch)
+    after = report.generate(paths, n_boot=50)
+    assert not [k for k in after if "dummy" in k]
+    assert after["emscad.s2_e1.test.macro_f1"] == old["emscad.s2_e1.test.macro_f1"]
+    assert after["_meta"]["unlocked"]["emscad"] is True
 
 
 def test_failed_computation_does_not_write_unlock_log(lab, monkeypatch):

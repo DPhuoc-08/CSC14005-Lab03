@@ -33,6 +33,13 @@ MAX_TEXT_BYTES = 5_000_000
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Số di động Việt Nam: 0[35789]xxxxxxxx hoặc +84/84[35789]xxxxxxxx, cho phép cách/gạch/chấm giữa các nhóm.
 PHONE = re.compile(r"(?<![\w.])(?:\+?84|0)[\s.-]?[35789](?:[\s.-]?\d){8}(?![\w]|\.\d)")
+# "người liên hệ: <tên>" (G-09). Tên phải bắt đầu bằng một chữ cái: rỗng, `<XXX>`, `[SEP]`, `***`, dấu câu/dấu nháy và số
+# (SĐT đã che như `09XXXXXX08`) không bị báo. `XXX` và giá trị giả `value-N` của dữ liệu tổng hợp cũng được cho qua.
+CONTACT = re.compile(r"người liên hệ:[ \t]*(?P<name>[^\W\d_]\S*)", re.IGNORECASE)
+CONTACT_MASKED = re.compile(r"(?:x+|value-\d+)\W*", re.IGNORECASE)
+# Trọng số học từ ViReCAX và ví dụ cục bộ không được vào zip (#73, #26).
+FORBIDDEN_DIRS = ("cache", "checkpoints", "app_state", "examples_local")
+FORBIDDEN_WEIGHT_SUFFIXES = (".pt", ".bin", ".safetensors")
 
 
 def result(check_id: str, status: str, detail: str) -> dict:
@@ -78,14 +85,15 @@ def check_forbidden(names: list[str]) -> dict:
     for n in _files(names):
         parts = PurePosixPath(n).parts
         low = n.lower()
-        if low.endswith(".parquet") or "cache" in parts:
+        if low.endswith((".parquet",) + FORBIDDEN_WEIGHT_SUFFIXES) or any(d in parts for d in FORBIDDEN_DIRS):
             bad.append(n)
         elif low.endswith(".csv") and n != ALLOWED_CSV:
             bad.append(n)
     if bad:
         shown = ", ".join(bad[:10]) + (f" (+{len(bad) - 10} more)" if len(bad) > 10 else "")
         return result("forbidden_files", "FAIL", shown)
-    return result("forbidden_files", "PASS", "no *.parquet, cache/, or *.csv (except code/reports/registry.csv)")
+    return result("forbidden_files", "PASS", "no *.parquet, model weights (*.pt, *.bin, *.safetensors), cache/, "
+                  "checkpoints/, app_state/, examples_local/, or *.csv (except code/reports/registry.csv)")
 
 
 def probe_duration(video: Path) -> float | None:
@@ -147,6 +155,8 @@ def find_pii(text: str) -> list[tuple[str, str]]:
         if s.count(".") == 1 and not re.search(r"[\s-]", s):  # 0.912345678: số thực, không phải SĐT
             continue
         hits.append(("phone", s))
+    hits += [("contact", m.group("name")) for m in CONTACT.finditer(text)
+             if not CONTACT_MASKED.fullmatch(m.group("name"))]
     return hits
 
 
@@ -156,7 +166,7 @@ def check_pii(sources: dict[str, str]) -> dict:
     if found:
         shown = "; ".join(found[:10]) + (f" (+{len(found) - 10} more)" if len(found) > 10 else "")
         return result("pii", "FAIL", shown)
-    return result("pii", "PASS", f"no Vietnamese phone numbers or emails in {len(sources)} text sources")
+    return result("pii", "PASS", f"no Vietnamese phone numbers, emails, or unmasked contact names in {len(sources)} text sources")
 
 
 # ---------------------------------------------------------------- điều phối

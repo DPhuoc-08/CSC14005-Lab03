@@ -17,6 +17,7 @@ Quy ước:
 - `mean` của hiệu bootstrap là hiệu quan sát trên toàn bộ tập đánh giá.
 - Cặp so sánh: `reports/comparisons.yaml` (`<ds>: [[a, b], ...]`) nếu có; không thì mọi cặp cấu hình
   cùng dataset và cùng `batch_epochs`.
+- Lần chạy learner: dummy bị bỏ khỏi bảng, hình và facts (trừ khi có --include-dummy).
 - Chạy không có --unlock-test thì số test đã có trong facts.yaml (của dataset đã mở khóa) được giữ nguyên.
 """
 from __future__ import annotations
@@ -235,9 +236,10 @@ def comparison_pairs(paths: Paths, dataset: str, by_name: dict[str, list[Run]]) 
     cfg_file = Path(paths.reports) / "comparisons.yaml"
     if cfg_file.exists():
         spec = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-        return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name]
+        return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name
+                and not final_tables.is_timing(a) and not final_tables.is_timing(b)]  # run `*_timing` không có F1 để so
     pairs = []
-    for a, b in itertools.combinations(sorted(by_name), 2):
+    for a, b in itertools.combinations(sorted(n for n in by_name if not final_tables.is_timing(n)), 2):
         if by_name[a][0].cfg.get("batch_epochs") == by_name[b][0].cfg.get("batch_epochs"):
             pairs.append((a, b))
     return pairs
@@ -248,6 +250,8 @@ def compute_split(paths: Paths, dataset: str, split: str, y: np.ndarray, by_name
     """Trả (facts, bảng theo cấu hình, series để vẽ) cho một dataset và split."""
     facts, table, plots, finals = {}, {}, {}, {}
     for name, members in sorted(by_name.items()):
+        if final_tables.is_timing(name):  # run đo thời gian C1 (#69): không xuất F1 vào facts, bảng, hình
+            continue
         results = [run_metrics(r, split, y) for r in members]
         agg = aggregate([m for m, _ in results], members)
         for key, val in agg.items():
@@ -343,7 +347,7 @@ def append_unlock_log(log_path: Path, dataset: str, labels_sha: str, run_ids: li
 
 # ---------------------------------------------------------------- điều phối
 def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None = None,
-             n_boot: int = 10_000) -> dict:
+             n_boot: int = 10_000, include_dummy: bool = False) -> dict:
     reports = Path(paths.reports)
     log_path = reports / UNLOCK_LOG
     facts_path = reports / "facts.yaml"
@@ -351,8 +355,14 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         check_unlock_allowed(log_path, unlock_dataset, reason)
 
     runs = load_runs(paths)
+    if not include_dummy:  # lần chạy giả (learner: dummy) không vào bảng, facts hay mở khóa
+        runs = [r for r in runs if r.cfg.get("learner") != "dummy"]
     check_manifests(runs, paths)
     groups = group_runs(runs)
+    if unlock_dataset is not None and unlock_dataset not in groups:
+        # Không có run hợp lệ thì không được báo thành công: không mở nhãn test, không ghi log.
+        raise SystemExit(f"No valid runs for {unlock_dataset}; refusing to unlock test labels "
+                         f"(dummy runs are excluded unless --include-dummy)")
 
     old = yaml.safe_load(facts_path.read_text(encoding="utf-8")) if facts_path.exists() else {}
     old = old or {}
@@ -407,6 +417,8 @@ def generate(paths: Paths, unlock_dataset: str | None = None, reason: str | None
         if key == "_meta":
             continue
         ds, _, split = split_key(key)
+        if not include_dummy and "dummy" in key:  # facts cũ của lần chạy giả (kể cả cặp có vế dummy)
+            continue
         if split == "test" and unlocked.get(ds) and ds != unlock_dataset and key not in facts:
             facts[key] = val
 
@@ -425,12 +437,13 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--dataset", choices=contracts.DATASETS)
     ap.add_argument("--reason", help="required when the dataset was already unlocked")
     ap.add_argument("--n-boot", type=int, default=10_000)
+    ap.add_argument("--include-dummy", action="store_true", help="also report runs with learner: dummy")
     args = ap.parse_args(argv)
     if args.unlock_test and not args.dataset:
         ap.error("--unlock-test requires --dataset")
     if args.dataset and not args.unlock_test:
         ap.error("--dataset is only used with --unlock-test")
-    generate(Paths(), args.dataset if args.unlock_test else None, args.reason, args.n_boot)
+    generate(Paths(), args.dataset if args.unlock_test else None, args.reason, args.n_boot, args.include_dummy)
     print(f"Wrote {Paths().reports / 'facts.yaml'}", file=sys.stderr)
 
 

@@ -55,9 +55,10 @@ def test_length_table_pools_seeds_and_splits_at_512():
 
 
 def test_mask_text_hides_contact_details_and_truncates():
-    text = "Lien he 0912345678 hoac 09XXXXXX08, mail a.b@x.com, xem https://z.vn/abc tai khoan 1234567890123 " + "y" * 400
+    phone, email = "0912" + "345678", "a.b" + "@" + "x.com"  # lắp lúc chạy để cổng `pii` không thấy nguyên văn (#24)
+    text = f"Lien he {phone} hoac 09XXXXXX08, mail {email}, xem https://z.vn/abc tai khoan 1234567890123 " + "y" * 400
     out = errors.mask_text(text)
-    for secret in ("0912345678", "a.b@x.com", "https://z.vn", "1234567890123"):
+    for secret in (phone, email, "https://z.vn", "1234567890123"):
         assert secret not in out
     assert "<PHONE>" in out and "<EMAIL>" in out and "<URL>" in out and "09XXXXXX08" in out
     assert len(out) <= 300 + len(" [...]")

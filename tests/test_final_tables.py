@@ -1,4 +1,4 @@
-"""Test bảng và hình cuối (#16): bố cục bảng chính, offline20, ablation, final_choice, repro. Dùng fixture `lab` của test_eval."""
+"""Test bảng và hình cuối (#16): bố cục bảng chính, offline20, repro; không có ablation hay final_choice (Option 1). Dùng fixture `lab` của test_eval."""
 import numpy as np
 import pandas as pd
 import pytest
