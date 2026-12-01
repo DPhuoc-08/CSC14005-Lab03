@@ -1,0 +1,9 @@
+config,oracle_gap_mean,oracle_gap_std
+offline20,0.0,0.0
+offline,0.0,0.0
+s1_e1,0.1187,0.0343
+s1_e5,0.1063,0.0746
+s2_e1,0.0,0.0
+s2_e5,0.0,0.0
+s3_e1,0.0,0.0
+s3_e5,0.0,0.0

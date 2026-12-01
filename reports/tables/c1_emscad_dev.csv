@@ -1,0 +1,2 @@
+dataset,split,E_star,s2_config,offline_config,device,time_status,time_source,train_sec_offline_mean,train_sec_offline_std,train_sec_s2_update_mean,train_sec_s2_update_std,speedup,diff_macro_f1,ci_low,ci_high,B
+emscad,dev,5,s2_e5,offline,Linux x86_64 Intel(R) Xeon(R) CPU @ 2.20GHz x4,same device,"original runs (offline, s2_e5)",920.0297,259.7591,4.2922,0.0014,214.3492,-0.0353,-0.0636,-0.0062,10000

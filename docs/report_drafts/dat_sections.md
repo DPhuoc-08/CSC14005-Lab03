@@ -367,23 +367,24 @@ Using stratified splitting (`seed=0`), we partition the deduplicated corpus 70/1
 
 ---
 
-## Issue #23 (`L-R2`) — §V-B EMSCAD Results Template (limit ≤ 300 words; awaiting #19 runs)
+## Issue #23 (`L-R2`) — §V-B EMSCAD Results (dev, limit ≤ 300 words)
 
-> **Status:** Draft pending the 21 baseline runs in #19. Use dev values for the 06/12 draft. Replace them with test values from `reports/facts.yaml` for the 09/12 revision after the authorized EMSCAD unlock.
+Table V-B reports the final served DistilBERT–CNN model on EMSCAD dev. Values are percentages, shown as mean ± population standard deviation across seeds 0, 1 and 2. Offline 100% trains on all retained examples from initialization and the stream.
 
-The table compares offline 100% with S1–S3 at $E \in \{1, 5\}$ on EMSCAD. We report Macro F1, `FAKE`-class F1 and PR-AUC as mean ± standard deviation across seeds 0, 1 and 2. Offline 100% uses all retained training examples, including both initialization and stream batches.
-
-**Table caption for the 06/12 draft.** EMSCAD baseline performance on the development split (mean ± standard deviation across three seeds).
+**Table V-B. EMSCAD baseline performance on the development split.**
 
 | Method | Macro F1 (%) | FAKE F1 (%) | PR-AUC (%) |
 |---|---:|---:|---:|
-| Offline (100% train) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| S1 ($E=1$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| S1 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| S2 ($E=1$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| S2 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| S3 ($E=1$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
-| S3 ($E=5$) | *TODO (#19)* | *TODO (#19)* | *TODO (#19)* |
+| Offline (100% train) | 77.31 ± 4.68 | 56.33 ± 9.26 | 69.29 ± 4.41 |
+| S1 ($E=1$) | 60.41 ± 8.49 | 23.13 ± 16.86 | 51.25 ± 3.79 |
+| S1 ($E=5$) | 64.52 ± 7.41 | 31.48 ± 14.90 | 44.71 ± 3.70 |
+| S2 ($E=1$) | 65.82 ± 12.07 | 34.11 ± 24.12 | 47.06 ± 6.92 |
+| S2 ($E=5$) | 73.77 ± 1.94 | 49.92 ± 3.68 | 49.61 ± 4.88 |
+| S3 ($E=1$) | 69.11 ± 5.84 | 40.64 ± 11.23 | 43.64 ± 10.22 |
+| S3 ($E=5$) | 74.11 ± 0.74 | 50.80 ± 1.30 | 53.44 ± 0.37 |
 
-*(Required G-10 / #19 comparability disclaimer — keep verbatim in §V-B):*
-EMSCAD results cannot be compared numerically against ViReCAX because the two benchmarks differ fundamentally in language (English vs. Vietnamese), label cardinality (binary `REAL`/`FAKE` vs. three-class `CLEAN`/`WARNING`/`SEEDING`), and class balance (4.87% positive `FAKE` postings vs. a substantially more balanced three-class distribution in ViReCAX). Consequently, cross-dataset evaluation assesses whether strategy rankings and improvement trends transfer qualitatively rather than comparing raw F1 magnitudes.
+Offline 100% had the highest mean dev Macro F1, FAKE F1 and PR-AUC. Among the online strategies, S3 at $E=5$ had the highest mean dev Macro F1. S1 and S2 at $E=1$ each predicted every dev example as REAL for seed 1. Those runs had zero FAKE F1. The prespecified selection rule picked $E^*=5$ across S1–S3 on dev.
+
+EMSCAD and ViReCAX scores cannot be compared directly because the datasets differ in language (English and Vietnamese), label cardinality (binary and three-class), and class balance (FAKE is rare on EMSCAD). We assess transfer qualitatively through strategy rankings and trends. The headline test scores are reserved for the authorized GL3 evaluation.
+
+Source for the table and seed-level results: [dev facts](../../reports/facts.yaml) and [EMSCAD dev tables](../../reports/tables/main_emscad_dev.md).
