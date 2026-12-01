@@ -1,0 +1,11 @@
+# C1 lượt đo thời gian (#69 bước 2): bản sao s2_e5.yaml, chỉ thêm name. EMSCAD chạy cả E=1 và E=5 vì E* chưa chọn (#19 chưa có run);
+# bảng C1 (#87) chỉ đọc cặp ở E* chọn trên dev của run gốc. Commit cùng dòng registry C1-timing TRƯỚC khi chạy.
+dataset: emscad
+learner: distilbert-cnn
+strategy: s2
+init_frac: 0.2
+batch_size: 128
+init_epochs: 20
+init_patience: 5
+batch_epochs: 5
+name: s2_e5_timing
