@@ -64,8 +64,15 @@ def _find(by_name: dict, strategy: str, epochs: int | None = None) -> str | None
     return name if name in _registered_groups(by_name) else None
 
 
+GENERIC_CPU = {"", "unknown", "generic", "x86_64", "amd64", "x64", "i386", "i686", "arm", "arm64", "aarch64"}
+
+
 def _device_ids(runs) -> list[str | None]:
-    """Mỗi run một mô tả thiết bị từ meta.yaml nếu có thông tin bộ xử lý cụ thể."""
+    """Mỗi run một mô tả thiết bị từ meta.yaml nếu có thông tin bộ xử lý cụ thể.
+
+    Ưu tiên `machine.cpu_model` (tên CPU thật kèm số core) khi có; không thì dùng `processor` như #84.
+    Giá trị chung chung (`x86_64`, `arm`, rỗng) không tính là thiết bị cụ thể.
+    """
     out = []
     for r in runs:
         meta = r.dir / "meta.yaml"
@@ -73,6 +80,11 @@ def _device_ids(runs) -> list[str | None]:
         system = str(m.get("system") or "").strip()
         machine = str(m.get("machine") or "").strip()
         processor = str(m.get("processor") or "").strip()
+        cpu_model = str(m.get("cpu_model") or "").strip()  # run.py (#88): tên CPU thật, có cả trên Kaggle
+        if cpu_model.casefold() not in GENERIC_CPU and cpu_model.casefold() != machine.casefold():
+            cores = m.get("cpu_count")
+            out.append(" ".join(part for part in (system, machine, cpu_model, f"x{cores}" if cores else "") if part))
+            continue
         if processor.casefold() in {"", "unknown", "generic", machine.casefold()}:
             out.append(None)
             continue

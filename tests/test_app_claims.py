@@ -186,3 +186,27 @@ def test_c1_time_falls_back_when_timing_pair_is_incomplete(lab):
     assert facts["virecax.c1_time.dev.train_sec_offline"]["mean"] == pytest.approx(5.0)
     c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
     assert c1.loc[0, "time_source"].startswith("original runs")
+
+
+def _write_meta(run_dir, **machine):
+    (run_dir / "meta.yaml").write_text(yaml.safe_dump({"machine": {"system": "Linux", "machine": "x86_64", **machine}}))
+
+
+def test_device_id_prefers_cpu_model_over_generic_processor(tmp_path):
+    """Kaggle: processor chỉ là x86_64, nhưng cpu_model (từ #88) cho biết loại CPU nên so được thời gian."""
+    from types import SimpleNamespace as NS
+    runs = []
+    for name, extra in (("a", {"cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz", "cpu_count": 4}),
+                        ("b", {"cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz", "cpu_count": 4}),
+                        ("c", {"cpu_model": "Intel(R) Xeon(R) CPU @ 2.20GHz", "cpu_count": 2}),
+                        ("d", {"cpu_model": "x86_64"}), ("e", {"cpu_model": None})):
+        d = tmp_path / name
+        d.mkdir()
+        _write_meta(d, processor="x86_64", **extra)
+        runs.append(NS(dir=d))
+    ids = app_claims._device_ids(runs)
+    assert ids[0] == ids[1] == "Linux x86_64 Intel(R) Xeon(R) CPU @ 2.20GHz x4"
+    assert app_claims._same_device(ids[:2]) == (True, "")
+    assert ids[2] != ids[0] and "different devices" in app_claims._same_device([ids[0], ids[2]])[1]
+    assert ids[3] is None and ids[4] is None  # chung chung hoặc thiếu: không so được (luật của #84)
+    assert app_claims._same_device([ids[0], ids[3]])[0] is False
