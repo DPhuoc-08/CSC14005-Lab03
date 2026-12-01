@@ -2,6 +2,8 @@
 
 Cách đo đã đăng ký trước trong reports/registry.csv (dòng C1, C2):
 - C1: `train_sec` trung bình mỗi lần cập nhật của S2 (E*) so với `train_sec` của offline 100%, cùng thiết bị;
+  thời gian đọc từ cặp cấu hình `offline_timing` và `s2_e<E*>_timing` (chạy lại trong cùng một phiên, #69) nếu có đủ cả hai
+  với cùng tập seed, không thì từ run gốc của #17-#19 (thường `not comparable` vì thiếu tên CPU);
   hiệu Macro F1 (S2 E* trừ offline 100%, mô hình phục vụ sau lô cuối) với KTC paired bootstrap.
 - C2: recall bất thường ở top 10/20/30% theo rủi ro so với đối chứng mô phỏng thứ tự đến (thứ tự dòng của file split, không phải thứ tự đến thật).
 E* chọn từ DEV (trung bình F1 mô hình phục vụ sau lô cuối qua S1, S2, S3 và các seed; hòa thì E=5), kể cả khi báo cáo test.
@@ -19,7 +21,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from lab03.eval import metrics, triage
+from lab03.eval import final_tables, metrics, triage
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
@@ -81,6 +83,16 @@ def _same_device(ids: list[str | None]) -> tuple[bool, str]:
     return True, ""
 
 
+def timing_groups(by_name: dict, e_star: int, off: str, s2: str) -> tuple[str, str, str]:
+    """(offline, s2, nguồn): cặp `*_timing` nếu đủ cả hai và cùng tập seed, không thì hai nhóm gốc."""
+    off_t, s2_t = f"{off}{final_tables.TIMING_SUFFIX}", f"{s2}{final_tables.TIMING_SUFFIX}"
+    if off_t in by_name and s2_t in by_name:
+        seeds = lambda n: {r.seed for r in by_name[n]}  # noqa: E731
+        if seeds(off_t) == seeds(s2_t):
+            return off_t, s2_t, "timing runs"
+    return off, s2, "original runs"
+
+
 def require_inputs(dataset: str, by_name: dict, e_star: int | None, seeds=(0, 1, 2)) -> None:
     """Kiểm trước khi mở nhãn test: đủ offline 100% và S2 ở E* với các seed, nếu không thì dừng (không ghi log mở khóa)."""
     problems = []
@@ -113,20 +125,22 @@ def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict,
         return {}, None
     facts, out = {}, {"e_star": e_star, "s2": s2, "offline": off, "split": split, "dataset": dataset}
 
-    # C1: thời gian
-    off_sec = [float(r.versions.sort_values("version")["train_sec"].iloc[0]) for r in by_name[off]]
-    s2_sec = table[s2]["sec_per_update"]
+    # C1: thời gian (cặp `_timing` nếu có, không thì run gốc)
+    off_t, s2_t, time_source = timing_groups(by_name, e_star, off, s2)
+    off_sec = [float(r.versions.sort_values("version")["train_sec"].iloc[0]) for r in by_name[off_t]]
+    s2_sec = table[s2_t]["sec_per_update"]
     facts[f"{dataset}.c1_time.{split}.train_sec_offline"] = {
         "mean": round(float(np.mean(off_sec)), 4), "std": round(float(np.std(off_sec)), 4), "n_seeds": len(off_sec),
-        "runs": [r.id for r in by_name[off]]}
+        "runs": [r.id for r in by_name[off_t]]}
     facts[f"{dataset}.c1_time.{split}.train_sec_s2_update"] = s2_sec
     # Tỷ lệ chỉ ghi khi metadata xác nhận hai nhóm run cùng thiết bị; không thì giữ thời gian gốc.
-    devices = _device_ids(by_name[off] + by_name[s2])
+    devices = _device_ids(by_name[off_t] + by_name[s2_t])
     comparable, why = _same_device(devices)
     if comparable and s2_sec["mean"] > 0:
         facts[f"{dataset}.c1_time.{split}.speedup"] = {"mean": round(float(np.mean(off_sec)) / s2_sec["mean"], 4)}
     out["device"] = "; ".join(sorted({identity or "unknown" for identity in devices})) or "unknown"
     out["time_status"] = "same device" if comparable else f"not comparable: {why}"
+    out["time_source"] = f"{time_source} ({off_t}, {s2_t})"
 
     # C1: hiệu Macro F1
     pa, pb = _seed_probs(plots, s2), _seed_probs(plots, off)
@@ -171,7 +185,7 @@ def write(reports: Path, facts: dict, out: dict | None) -> None:
     off, upd, spd = f(f"c1_time.{split}.train_sec_offline"), f(f"c1_time.{split}.train_sec_s2_update"), f(f"c1_time.{split}.speedup")
     diff = f(f"c1_s2_vs_offline.{split}.diff_macro_f1")
     rec = {"dataset": ds, "split": split, "E_star": out["e_star"], "s2_config": out["s2"], "offline_config": out["offline"],
-           "device": out["device"], "time_status": out["time_status"],
+           "device": out["device"], "time_status": out["time_status"], "time_source": out["time_source"],
            "train_sec_offline_mean": off["mean"], "train_sec_offline_std": off["std"],
            "train_sec_s2_update_mean": upd["mean"], "train_sec_s2_update_std": upd["std"],
            "speedup": None if spd is None else spd["mean"],
@@ -179,9 +193,9 @@ def write(reports: Path, facts: dict, out: dict | None) -> None:
            "ci_low": None if diff is None else diff["ci_low"], "ci_high": None if diff is None else diff["ci_high"],
            "B": None if diff is None else diff["B"]}
     pd.DataFrame([rec]).to_csv(tables / f"c1_{ds}_{split}.csv", index=False)
-    head = ["Dataset", "Split", "E*", "Device", "Time comparison", "Offline 100% train_sec", "S2 train_sec/update", "Speed-up",
+    head = ["Dataset", "Split", "E*", "Device", "Time source", "Time comparison", "Offline 100% train_sec", "S2 train_sec/update", "Speed-up",
             "Macro F1 diff (S2 − offline)", "95% CI"]
-    row = [ds, split, str(out["e_star"]), out["device"], out["time_status"], _cell(off), _cell(upd),
+    row = [ds, split, str(out["e_star"]), out["device"], out["time_source"], out["time_status"], _cell(off), _cell(upd),
            "–" if spd is None else f"{spd['mean']:.2f}×",
            "–" if diff is None else f"{diff['mean']:.4f}",
            "–" if diff is None else f"[{diff['ci_low']:.4f}, {diff['ci_high']:.4f}]"]

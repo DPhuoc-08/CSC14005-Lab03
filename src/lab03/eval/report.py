@@ -236,7 +236,7 @@ def comparison_pairs(paths: Paths, dataset: str, by_name: dict[str, list[Run]]) 
         spec = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
         return [(a, b) for a, b in spec.get(dataset, []) if a in by_name and b in by_name]
     pairs = []
-    for a, b in itertools.combinations(sorted(by_name), 2):
+    for a, b in itertools.combinations(sorted(n for n in by_name if not final_tables.is_timing(n)), 2):
         if by_name[a][0].cfg.get("batch_epochs") == by_name[b][0].cfg.get("batch_epochs"):
             pairs.append((a, b))
     return pairs
