@@ -229,7 +229,7 @@ src/lab03/
   data/               virecax.py, emscad.py, stream.py (20% init + 80% stream)
   learners/           dummy.py (TF-IDF + SGD, CPU), transformer.py (DistilBERT-CNN)
   strategies/         offline.py, s1_s3.py; run_strategy() registry
-  eval/               metrics.py, report.py (tables, figures, reports/facts.yaml)
+  eval/               metrics.py, report.py (tables, figures, reports/facts.yaml), errors.py (error analysis)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>
 configs/              one YAML per experiment, committed before running
 streams/              stream splits (ids only)
