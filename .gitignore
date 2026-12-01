@@ -6,7 +6,8 @@
 !reports/registry.csv
 !runs/**/versions.csv
 
-# Checkpoint mô hình
+# Checkpoint mô hình (gồm checkpoint v0 của app, #73: trọng số học từ dữ liệu hạn chế chia sẻ)
+/checkpoints/
 *.pt
 *.bin
 *.safetensors
