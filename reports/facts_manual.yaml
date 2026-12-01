@@ -193,3 +193,23 @@ upstream_acsa_last_batch_posts:
 paper_table16_s3_s2_e1_gap_pct:
   value: 1.95
   source: "Nguyen et al. (2026), Table 16, p. 20, DistilBERT-CNN E=1: 52.62 minus 50.67"
+
+c1_noninferiority_margin:
+  value: -0.02
+  source: "reports/registry.csv, row C1 (registered 2026-11-28 before any C1 number): lower CI bound of the S2 minus offline 100% Macro F1 difference must exceed -0.02"
+
+c1_noninferiority_margin_abs:
+  value: 0.02
+  source: "reports/registry.csv, row C1 (registered 2026-11-28): absolute value of the non-inferiority margin -0.02"
+
+head_dropout_rate:
+  value: 0.4
+  source: "Original code baseline/models.py (Dropout 0.4 after each of the two dense layers)"
+
+encoder_dropout_rate:
+  value: 0.1
+  source: "config.json of distilbert/distilbert-base-multilingual-cased on Hugging Face (\"dropout\": 0.1), the encoder dropout that the original code leaves on during training (K3, D2)"
+
+adam_betas:
+  value: [0.9, 0.999]
+  source: "PyTorch defaults for torch.optim.Adam, as in Kingma and Ba (2015)"
