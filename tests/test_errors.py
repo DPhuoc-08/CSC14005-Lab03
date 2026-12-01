@@ -70,7 +70,8 @@ def test_mask_text_hides_contact_details_and_truncates():
 
 
 @pytest.mark.parametrize("text", ["0912" + " - 345 - 678", "(028) " + "3822 1234", "0912" + ".345.678",
-                                  "+84 " + "912 345 678", "zalo.me/ten.bia", "fb.com/ten.bia"])
+                                  "+84 " + "912 345 678", "zalo.me/ten.bia", "fb.com/ten.bia",
+                                  "m.me/ten.bia", "t.me/ten_bia"])
 def test_mask_text_hides_separated_phones_and_social_links(text):
     assert errors.mask_text(f"goi {text} nhe") in ("goi <PHONE> nhe", "goi <URL> nhe")
 

@@ -121,7 +121,7 @@ _PATTERNS = [
     (re.compile(r"((?:tên công ty|địa chỉ|số điện thoại|người liên hệ): )(?!\s*\[SEP\]).+?(?= \[SEP\])"),
      r"\1<HIDDEN>"),
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "<EMAIL>"),
-    (re.compile(r"https?://\S+|www\.\S+|\b(?:zalo\.me|fb\.com|fb\.me|facebook\.com|bit\.ly)/\S+"), "<URL>"),
+    (re.compile(r"https?://\S+|www\.\S+|\b(?:zalo\.me|fb\.com|fb\.me|m\.me|t\.me|facebook\.com|bit\.ly)/\S+"), "<URL>"),
     (re.compile(r"(?<!\w)(?:\+?84|\(?0)(?:[\s.()-]{0,3}\d){8,10}(?!\d)"), "<PHONE>"),
     (re.compile(r"\b\d{9,}\b"), "<NUMBER>"),
 ]
