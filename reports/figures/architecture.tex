@@ -1,0 +1,46 @@
+% Figure source: DistilBERT-CNN of the reference code (baseline/models.py:84-128, commit 223137a).
+% Build (from this folder): pdflatex architecture.tex
+% PNG preview:              pdftoppm -png -r 300 -singlefile architecture.pdf architecture
+\documentclass[tikz,border=3pt]{standalone}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=3.2mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, text width=72mm, inner sep=2.5pt,
+              font=\footnotesize},
+  frozen/.style={box, fill=black!12},
+  train/.style={box, fill=blue!8},
+  io/.style={box, dashed},
+  size/.style={font=\scriptsize, text=black!75, anchor=west},
+  flow/.style={-{Stealth[length=1.8mm]}, thick},
+]
+  \node[io] (text) {Job posting: one string of \texttt{caption: value} fields};
+  \node[frozen, below=of text] (tok) {Tokenizer: truncate / pad to $L=512$ tokens};
+  \node[frozen, below=of tok] (enc) {DistilBERT multilingual encoder (\textbf{frozen})};
+  \node[frozen, below=of enc] (pool) {Mean over all 512 positions (padding included)};
+  \node[train, below=7mm of pool] (c1) {Conv1d $1\!\to\!64$, kernel 64, padding 64 + ReLU};
+  \node[train, below=of c1] (c2) {Conv1d $64\!\to\!32$, kernel 32, padding 32 + ReLU};
+  \node[train, below=of c2] (mp) {Global max pooling};
+  \node[train, below=of mp] (f1) {Linear $32\!\to\!512$ + Dropout 0.4 + ReLU};
+  \node[train, below=of f1] (f2) {Linear $512\!\to\!256$ + Dropout 0.4 + ReLU};
+  \node[train, below=of f2] (f3) {Linear $256\!\to\!C$ + log-softmax};
+  \node[io, below=of f3] (out) {Log-probabilities of $C$ classes};
+
+  \foreach \a/\b in {text/tok, tok/enc, enc/pool, pool/c1, c1/c2, c2/mp, mp/f1, f1/f2, f2/f3, f3/out}
+    \draw[flow] (\a) -- (\b);
+
+  % output size of every stage
+  \foreach \n/\s in {tok/{$512$ ids}, enc/{$512\times768$}, pool/{$\mathbf{h}\in\mathbb{R}^{768}$},
+                     c1/{$64\times833$}, c2/{$32\times866$}, mp/{$32$}, f1/{$512$}, f2/{$256$}, f3/{$C$}}
+    \node[size] at ([xshift=1.5mm]\n.east) {\strut\s};
+
+  \node[font=\scriptsize\itshape, anchor=west] at ([xshift=1.5mm,yshift=-3.6mm]pool.south) {input $1\times768$, cached once};
+
+  \begin{scope}[on background layer]
+    \node[draw=blue!60, dashed, rounded corners=3pt, inner sep=3.5pt, fit=(c1)(f3)] (head) {};
+  \end{scope}
+  \node[font=\scriptsize, text=blue!70!black, rotate=90, anchor=south] at (head.west)
+    {trainable head $\theta$ (218,723 parameters, $C=3$)};
+\end{tikzpicture}
+\end{document}

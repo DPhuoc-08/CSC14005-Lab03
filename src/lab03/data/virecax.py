@@ -13,6 +13,7 @@ import json
 import unicodedata
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Mapping, Sequence
 
 import emoji
 import pandas as pd
@@ -76,6 +77,36 @@ def preprocess_value(value: object) -> str:
     return " ".join(text.lower().split())
 
 
+def join_fields(values: Sequence[str]) -> str:
+    """K5: the single field template, shared by data preparation and the app (#68).
+
+    `values` are already preprocessed and follow FIELDS order; empty fields keep their caption.
+    """
+    if len(values) != len(FIELDS):
+        raise ValueError(f"Expected {len(FIELDS)} field values, got {len(values)}")
+    return "[CLS] " + " ".join(f"{caption}: {value} [SEP]"
+                               for (caption, _), value in zip(FIELDS, values))
+
+
+def build_text(fields: Mapping[str, object]) -> str:
+    """Join one posting given as {raw name or caption: value}; missing fields are empty.
+
+    Same preprocessing and template as the exported splits, so a posting typed into the app
+    reaches the model in the training format.
+    """
+    names = {name: caption for caption, raw in FIELDS for name in (caption, raw)}
+    unknown = sorted(set(fields) - set(names))
+    if unknown:
+        raise ValueError(f"Unknown ViReCAX fields: {unknown}")
+    by_caption: dict[str, object] = {}
+    for name, value in fields.items():
+        caption = names[name]
+        if caption in by_caption:
+            raise ValueError(f"Field given twice: {caption}")
+        by_caption[caption] = value
+    return join_fields([preprocess_value(by_caption.get(caption)) for caption, _ in FIELDS])
+
+
 def _column(frame: pd.DataFrame, aliases: tuple[str, ...], *, required: bool = True) -> str | None:
     matches = [name for name in aliases if name in frame.columns]
     if len(matches) > 1:
@@ -137,9 +168,7 @@ def _read_split(raw_dir: Path, split: str, source_names: list[str] | None) -> pd
 
     values = [frame[col].map(preprocess_value).tolist() if col else [""] * len(frame)
               for col in columns]
-    texts = ["[CLS] " + " ".join(f"{caption}: {value} [SEP]"
-                                for (caption, _), value in zip(FIELDS, row))
-             for row in zip(*values)]
+    texts = [join_fields(row) for row in zip(*values)]
     return pd.DataFrame({"id": ids, "text": texts, "label": labels})
 
 

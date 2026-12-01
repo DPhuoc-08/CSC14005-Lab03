@@ -4,7 +4,45 @@ Each module is explained by the person who wrote it: execution flow, inputs/outp
 
 ## Overall flow (Phước)
 
+**Flow.** Five commands, connected only by files on disk:
+1. `data/virecax.py` and `data/emscad.py` turn the authorized raw CSVs into `data/<ds>/` and `manifests/<ds>.json`; `data/stream.py` splits train into a 20% initial set and 128-post batches for seeds 0–2 (`streams/`, ids only).
+2. `embed.py` runs the frozen encoder once on a Kaggle GPU and stores one vector per post in `cache/` (private Kaggle Dataset).
+3. `run.py` runs one configuration and seed (offline, S1, S2 or S3) on a CPU and writes `runs/<run_id>/`.
+4. `eval/report.py` reads every run and writes tables, figures and `reports/facts.yaml`.
+5. `eval/check_numbers.py` checks every standalone decimal number in the text of the exported PDF against `facts.yaml` and `facts_manual.yaml`. Integers and numbers inside images are not checked and must be proofread by hand.
+
+The app reuses steps 1–3: a posting typed into the UI is joined with the same field template as step 1 (K5) and scored through the `AppService` contract (`app/service.py`). The UI is tested on the deterministic fake; scoring through the real backend needs #67 and the v0 checkpoint of #73.
+
+**Inputs and outputs.** Inputs are the raw CSVs, Hugging Face weights and `configs/`. Committed outputs are `manifests/`, `streams/`, `runs/` (no checkpoints) and `reports/`, including `registry.csv`, where hypotheses are registered before runs.
+
+**Design.** `contracts.py` fixes the formats between steps, so they were written in parallel. One learner protocol let a TF-IDF dummy stand in for DistilBERT-CNN before the cache existed.
+
+**Training and inference.** Only step 3 trains, and only the CNN head on cached vectors. The application trains only when a full batch of 128 labels triggers an S2 update.
+
+**Intermediate outputs and predictions.** Each run keeps dev and test probabilities of every version, so metrics are recomputed without retraining. Test labels stay in `test_labels.parquet`, read only by `eval/report.py --unlock-test`, which logs each unlock.
+
 ## Interface contracts: `contracts.py` (Phước)
+
+**Flow and main objects.** The module has no side effects at import. It defines paths (`DATA_DIR`, `STREAMS_DIR`, `RUNS_DIR`), the dataset and split names, and five objects: `Splits`, `Stream`, `Learner`, `run_id` and `RunLogger`. Changing any of them needs an issue labelled `change`.
+
+**Inputs and outputs.**
+- `Splits.load(ds)` reads `data/<ds>/{train,dev}.parquet` (`id, text, label`, label an integer index into `labels.json`) and `test.parquet` (`id, text`). `validate()` rejects missing leading columns, duplicated ids and any `label` column in test.
+- Test labels live only in `test_labels.parquet`, which this module never opens.
+- `Stream` holds `init` and `batches` as id lists; `save`/`load` write `streams/<ds>_seed<k>.json`, and `validate()` rejects empty batches and any id seen twice.
+
+**Design and parameters.**
+- `Learner` is a `typing.Protocol`, so the dummy and the transformer learner need no common base class.
+- `run_id(config, seed)` is `<dataset>-<strategy>-s<seed>-` plus the first 8 hex digits of SHA-1 of the sorted-JSON config without `seed`. Because `run.py` adds `manifest_sha256` before calling it, rebuilt data gives a new id.
+
+**Training and inference** (semantics only, no code runs here).
+- `fit(texts, labels, epochs)` continues from the current state and never reinitialises.
+- `predict_proba` returns an `(n, n_classes)` array whose rows sum to 1.
+- `snapshot()`/`restore()` copy and reload the weights, which S2 and S3 use to keep the best version.
+
+**Intermediate outputs.** `RunLogger` creates `runs/<run_id>/` and refuses an existing one unless `overwrite=True`. It writes:
+- `config.yaml` (the config plus seed);
+- `versions.csv` with columns `version, n_seen, accepted, f1_dev, train_sec`, one row per version;
+- `probs/{dev,test}_v<k>.npy` (float32). Train probabilities are refused. Every metric is computed later from these files.
 
 ## ViReCAX data and stream split: `data/virecax.py`, `data/stream.py` (Đạt)
 
@@ -117,6 +155,18 @@ The application must score posts that were never embedded. `TransformerLearner(.
 
 **Check.** `python -m lab03.learners.encoder --split dev -n 20` re-encodes cached posts and compares them with the cache (absolute tolerance 1e-4); it needs the local data, cache and torch.
 
+## Initial app model: `app/checkpoint.py` (Khang, for L-O2b)
+
+Experiment runs save probabilities, not weights, so the app needs a saved version 0.
+
+**Create.** `python -m lab03.app.checkpoint --config configs/virecax/app_v0.yaml --seed 0 --out checkpoints/virecax-distilbert-cnn-s0` loads the ViReCAX splits, the seed-0 stream and the embedding cache. It first requires the cache to match the SHA-256 in the cache manifest, because the encoder revision comes from that manifest. It trains the CNN head on `stream.init` with `train_initial`, the same code as version 0 of S1-S3 (at most 20 epochs, patience 5 on dev loss). Dev is used only for early stopping and Macro F1; test is not predicted. It then reloads the saved files and requires identical dev probabilities.
+
+**Output.** `head.pt` holds the head's `state_dict`. `meta.json` records the schema version, label order, encoder and revision, pooling, 512 tokens, 768 dimensions, training settings, seed, dev Macro F1, `batch_epochs` (E for app updates), commit, library versions and SHA-256 of the dataset manifest, cache and weights. Both stay outside Git and the zip.
+
+**Load.** `load_checkpoint(path)` returns `(learner, meta)`: it checks `meta.json` against the committed cache manifest and the weights against their hash, needs a 768-dimension cache whose `.npy` and `.ids.json` files match the recorded SHA-256, and attaches the frozen encoder for posts outside the cache. `CheckpointError` names what is missing or wrong. Adam starts fresh, as after initial training in the runner; dropout and shuffling restart from the seed, so later updates are not bit-identical to an experiment run.
+
+**Check.** `python -m lab03.app.checkpoint --check checkpoints/virecax-distilbert-cnn-s0` loads twice, scores an invented posting and requires identical probabilities. The first run downloads DistilBERT.
+
 ## Strategies S1–S3: `strategies/{common,offline,s1_s3}.py` and `run.py` (Phước, for L-M2)
 
 The original code simulates the stream with Kafka and MongoDB. We rewrite the same loop in plain Python, so that one command runs a whole stream on a CPU.
@@ -154,6 +204,22 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 **Triage claim C2: `eval/triage.py`** (Hiệp, #69). The review queue is read from the top; the claim is that reading by predicted risk finds abnormal posts earlier than reading in simulated arrival order (the row order of the split). The risk score is P(WARNING)+P(SEEDING) on ViReCAX and P(FAKE) on EMSCAD (`ABNORMAL_CLASSES`). `recall_at_k` sorts by descending score (ties keep arrival order) and counts abnormal posts in the first `ceil(k·n)` rows; `arrival_recall_at_k` does the same on the file order, which is only a proxy because the data has no timestamps. `triage_compare` returns both recalls and their difference at k = 10/20/30% with a 95% paired-bootstrap interval: each resample of indices is shared by the risk order (all seeds) and the arrival order (indices sorted ascending to keep arrival order), and the statistic is the mean over seeds. The module reads no files and never opens test labels; `report.generate` passes the labels only after the unlock.
 
+## Error analysis: `eval/errors.py` (Khang, for L-A1)
+
+`python -m lab03.eval.errors --dataset <ds> --config <name> --split {dev,test} [--examples N] [--cache DIR]` analyses the errors of one configuration. It reads runs only; it trains nothing.
+
+**Flow.** It loads the runs of the dataset (same manifest check as `report.py`), picks the config, and for each seed takes the served model after the last batch (`metrics.serving_versions`, the same model as the tables of §V-C). `--config` is a name in `runs/` or `<strategy>@E*` such as `s2@E*`; E* is chosen on dev by `app_claims.choose_e_star`, never on test (plan §3). The confusion matrices of the seeds are summed, so the table counts every prediction of every seed. Dummy runs are refused.
+
+**Test labels.** For `--split dev` only `dev.parquet` is read. For `--split test` the tool stops unless `reports/test_unlock.log` has an entry for the dataset, then reads labels through `report.read_test_labels`, the single place that opens `test_labels.parquet`. It never unlocks by itself. `--examples` works on dev only.
+
+**Outputs** (`<stem>` = `<ds>_<config>_<split>`): `reports/tables/errors_cm_<stem>.csv` (counts; rows are true labels, columns are predictions), `errors_cm_norm_<stem>.csv` (each row sums to 1), `errors_types_<stem>.csv`, `errors_length_<stem>.csv`, and `reports/figures/errors_cm_<stem>.png` (counts and row-normalised side by side).
+
+**Error types.** Every off-diagonal cell is a type (`WARNING->CLEAN`, `FAKE->REAL`, ...) with its count, its share of all errors and its rate within the true class. For ViReCAX two groups are added: `SEEDING<->WARNING` (both directions) and `abnormal->CLEAN` (WARNING or SEEDING predicted CLEAN, the common error named in the paper, p. 21).
+
+**Length groups.** A post is truncated if its `n_tokens` in `cache/<ds>_<bb>.ids.json` (from #28) is above 512. The backbone follows the learner (`distilbert-cnn` uses `distilbert`, `visobert-lstm` uses `visobert`). The table gives posts, predictions (posts times seeds), errors and error rate for each group. Without the cache the table is skipped and the tool says so.
+
+**Examples.** `pick_examples` is deterministic: it goes round-robin over error types (the largest first). Inside a type it prefers posts wrong in more seeds, then higher confidence in the wrong class. The type of a post is its true label and the wrong class most often predicted over the seeds that got it wrong. `mask_text` hides emails, URLs, phone numbers and long digit strings and cuts to 300 characters. It cannot hide names or addresses, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/`, which is in `.gitignore`.
+
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
 **Flow.** `python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <pdf> --video <file> --group-id NN --out <json>` runs six independent checks and writes one JSON object `{zip, group_id, summary, checks: [{id, status, detail}]}`. `status` is `PASS`, `FAIL` or `UNVERIFIED`; `UNVERIFIED` is never counted as a pass. The exit code is 1 on any `FAIL`; an unreadable zip or PDF is a `FAIL`, never a crash.
@@ -167,6 +233,32 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 6. `pii`: regexes for Vietnamese mobile numbers (`0` or `+84`/`84`, then `[35789]` and 8 digits, with spaces, hyphens or dots between groups) and for e-mail addresses, over the PDF text and every text file in the zip (text files up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
 
 **Limits.** The heading check cannot tell a real section title from a line that merely starts with the same word. The PII check can miss unusual formats and cannot see text inside images or binary files. Tests build fake zips and PDFs, and assemble fake phone and e-mail strings at run time so the scanner does not flag its own source.
+
+## Moderation app: `app/moderation.py`, `app/ui.py` (Phước, #68)
+
+**Flow.** `python -m lab03.app.ui` builds an `AppService` (#66). `--fake` gives `FakeAppService`. `--checkpoint PATH` calls `lab03.app.backend.create_service(checkpoint=PATH)` (#67). Real mode stops with a clear error if the checkpoint or the backend module is missing, and never falls back to the fake. `ui.build_ui` lays out three tabs and wires each button to one method of `Moderation`. Gradio is imported only there, so `tests/test_app_ui.py` needs no browser.
+
+**Inputs and outputs.** The Score tab is a form with the 21 ViReCAX fields. Validation rules:
+- title and body are required;
+- each field has at most 10,000 characters;
+- the numeric minimum salary or age must not exceed the maximum.
+
+A CSV with the same field names is validated row by row and scored in one call. Fields are joined by `virecax.build_text`, which uses the same `join_fields` template as `_read_split` (K5); a test checks that it reproduces the exported text. The post id is `post-` plus 10 hex digits of SHA-1 of that text, so resubmitting a posting does not duplicate it.
+
+**Design.** `Moderation` keeps only display state:
+- the last queue;
+- posts labelled in this session, so a label can be corrected after the post leaves the queue;
+- the last batch progress;
+- an action log that separates automatic S2 decisions from manual rollbacks.
+
+Each contract error code maps to a fixed message.
+
+**Training and inference.** The UI never trains. When a `LabelReceipt` reports `ready_for_update`, it calls `maybe_update()` at once and shows the outcome. "Run S2 update" retries after `service_unavailable`.
+
+**Outputs.** The app shows:
+- the three probabilities, the risk score and the served version;
+- the risk-sorted queue;
+- a version table with dev Macro F1 and status. Only accepted versions that are not served can be restored.
 
 ## Upstream evidence script (Đạt)
 
