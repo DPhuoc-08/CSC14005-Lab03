@@ -231,7 +231,7 @@ src/lab03/
   strategies/         offline.py, s1_s3.py; run_strategy() registry
   eval/               metrics.py, report.py (tables, figures, reports/facts.yaml),
                       final_tables.py (final tables, test unlock), app_claims.py (C1, C2 tables),
-                      triage.py (C2), check_numbers.py
+                      triage.py (C2), check_numbers.py, errors.py (error analysis)
   app/                service.py (AppService contract), fake.py (deterministic fake service),
                       moderation.py + ui.py (Gradio app)
   run.py              python -m lab03.run configs/<file>.yaml --seed <k>

@@ -26,3 +26,6 @@ __pycache__/
 
 # Bảng và hình của báo cáo được commit
 !reports/tables/*.csv
+
+# Ví dụ lỗi chứa trích đoạn tin ViReCAX (L-A1, #31): chỉ để ở máy, không commit
+/reports/examples_local/

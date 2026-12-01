@@ -154,6 +154,22 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 **Triage claim C2: `eval/triage.py`** (Hiệp, #69). The review queue is read from the top; the claim is that reading by predicted risk finds abnormal posts earlier than reading in simulated arrival order (the row order of the split). The risk score is P(WARNING)+P(SEEDING) on ViReCAX and P(FAKE) on EMSCAD (`ABNORMAL_CLASSES`). `recall_at_k` sorts by descending score (ties keep arrival order) and counts abnormal posts in the first `ceil(k·n)` rows; `arrival_recall_at_k` does the same on the file order, which is only a proxy because the data has no timestamps. `triage_compare` returns both recalls and their difference at k = 10/20/30% with a 95% paired-bootstrap interval: each resample of indices is shared by the risk order (all seeds) and the arrival order (indices sorted ascending to keep arrival order), and the statistic is the mean over seeds. The module reads no files and never opens test labels; `report.generate` passes the labels only after the unlock.
 
+## Error analysis: `eval/errors.py` (Khang, for L-A1)
+
+`python -m lab03.eval.errors --dataset <ds> --config <name> --split {dev,test} [--examples N] [--cache DIR]` analyses the errors of one configuration. It reads runs only; it trains nothing.
+
+**Flow.** It loads the runs of the dataset (same manifest check as `report.py`), picks the config, and for each seed takes the served model after the last batch (`metrics.serving_versions`, the same model as the tables of §V-C). `--config` is a name in `runs/` or `<strategy>@E*` such as `s2@E*`; E* is chosen on dev by `app_claims.choose_e_star`, never on test (plan §3). The confusion matrices of the seeds are summed, so the table counts every prediction of every seed. Dummy runs are refused.
+
+**Test labels.** For `--split dev` only `dev.parquet` is read. For `--split test` the tool stops unless `reports/test_unlock.log` has an entry for the dataset, then reads labels through `report.read_test_labels`, the single place that opens `test_labels.parquet`. It never unlocks by itself. `--examples` works on dev only.
+
+**Outputs** (`<stem>` = `<ds>_<config>_<split>`): `reports/tables/errors_cm_<stem>.csv` (counts; rows are true labels, columns are predictions), `errors_cm_norm_<stem>.csv` (each row sums to 1), `errors_types_<stem>.csv`, `errors_length_<stem>.csv`, and `reports/figures/errors_cm_<stem>.png` (counts and row-normalised side by side).
+
+**Error types.** Every off-diagonal cell is a type (`WARNING->CLEAN`, `FAKE->REAL`, ...) with its count, its share of all errors and its rate within the true class. For ViReCAX two groups are added: `SEEDING<->WARNING` (both directions) and `abnormal->CLEAN` (WARNING or SEEDING predicted CLEAN, the common error named in the paper, p. 21).
+
+**Length groups.** A post is truncated if its `n_tokens` in `cache/<ds>_<bb>.ids.json` (from #28) is above 512. The backbone follows the learner (`distilbert-cnn` uses `distilbert`, `visobert-lstm` uses `visobert`). The table gives posts, predictions (posts times seeds), errors and error rate for each group. Without the cache the table is skipped and the tool says so.
+
+**Examples.** `pick_examples` is deterministic: it goes round-robin over error types (the largest first). Inside a type it prefers posts wrong in more seeds, then higher confidence in the wrong class. The type of a post is its true label and the wrong class most often predicted over the seeds that got it wrong. `mask_text` hides emails, URLs, phone numbers and long digit strings and cuts to 300 characters. It cannot hide names or addresses, so a person must read each excerpt before quoting it. The file goes to `reports/examples_local/`, which is in `.gitignore`.
+
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
 **Flow.** `python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <pdf> --video <file> --group-id NN --out <json>` runs six independent checks and writes one JSON object `{zip, group_id, summary, checks: [{id, status, detail}]}`. `status` is `PASS`, `FAIL` or `UNVERIFIED`; `UNVERIFIED` is never counted as a pass. The exit code is 1 on any `FAIL`; an unreadable zip or PDF is a `FAIL`, never a crash.
