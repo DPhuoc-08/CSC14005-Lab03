@@ -86,6 +86,11 @@ def preload(service: AppService, n_labels: int | None = None) -> PreloadReport:
     n = threshold - 1 if n_labels is None else n_labels
     if not 2 <= n < threshold:
         raise ValueError(f"n_labels must be in [2, {threshold - 1}] so that the next label completes the batch")
+    # Kiểm trước khi chấm hay gán nhãn, để lần bị từ chối không ghi gì vào trạng thái của backend.
+    updated = [v.version for v in service.versions() if v.version > 0]
+    if updated:
+        raise FixtureError(f"Labels were already used by an update (versions {updated} exist). "
+                           "Delete the app state directory to rebuild the 127 -> 128 case.")
     moderation = Moderation.for_service(service)
     message = moderation.score_rows(synthetic_rows(n + SPARE), "fixture")
     if not message.startswith("Scored"):
@@ -118,6 +123,9 @@ def complete_batch(service: AppService, report: PreloadReport) -> dict:
 
     `Moderation.label` tự gọi `maybe_update` khi đủ lô, nên đây cũng là cách UI kích hoạt cập nhật.
     """
+    if report.pending + 1 != report.threshold:
+        raise FixtureError(f"{report.pending} pending labels: the next label does not complete the batch of "
+                           f"{report.threshold}, so no update would run. Preload threshold - 1 labels.")
     moderation = Moderation.for_service(service)
     before = [v.version for v in service.versions()]
     t0 = time.perf_counter()
@@ -188,13 +196,19 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "checkpoint": str(args.checkpoint) if args.checkpoint else None,
                     # C3: thời gian dựng service (nạp checkpoint, cache, dev, trạng thái), chưa gồm dựng UI Gradio
                     "backend_startup_sec": round(time.perf_counter() - t0, 3)}
+    through_update = args.fake or args.through_update
+    if through_update and args.labels is not None and args.labels != service.threshold - 1:
+        print(f"Error: --labels {args.labels} with an update run: the next label would not complete the batch of "
+              f"{service.threshold}. Use --labels only without --through-update (and without --fake).",
+              file=sys.stderr)
+        return 1
     try:
         report = preload(service, args.labels)
     except (FixtureError, ValueError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     result["preload"] = asdict(report)
-    if args.fake or args.through_update:
+    if through_update:
         result["update"] = complete_batch(service, report)
     if args.measure:
         result["c3_scoring"] = measure_scoring(service, args.measure)
@@ -204,7 +218,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(text)
     if args.json:
         args.json.write_text(text + "\n", encoding="utf-8")
-    if not (args.fake or args.through_update):
+    if not through_update:
         print(f"\nNext: python -m lab03.app.ui --checkpoint {args.checkpoint}  ->  label `{report.next_post_id}` "
               f"to complete the batch ({report.pending} / {report.threshold}).", file=sys.stderr)
     return 0

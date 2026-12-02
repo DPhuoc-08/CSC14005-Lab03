@@ -8,6 +8,9 @@
 
 # Checkpoint mô hình (gồm checkpoint v0 của app, #73: trọng số học từ dữ liệu hạn chế chia sẻ)
 /checkpoints/
+
+# Trạng thái cục bộ của app kiểm duyệt (#67): tin, nhãn, trọng số các phiên bản đã nhận
+/app_state/
 *.pt
 *.bin
 *.safetensors

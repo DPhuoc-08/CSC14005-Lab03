@@ -43,13 +43,27 @@ def test_rerun_is_idempotent_before_the_update_and_refused_after():
     again = fixture.preload(s)
     assert again.pending == first.pending == 7 and again.notes
     fixture.complete_batch(s, again)
+    queue, versions = s.queue(), s.versions()
     with pytest.raises(fixture.FixtureError, match="already used"):
         fixture.preload(s)
+    assert (s.queue(), s.versions()) == (queue, versions)  # bị từ chối thì không ghi gì
 
 
 def test_label_count_must_leave_room_for_the_live_label():
     with pytest.raises(ValueError):
         fixture.preload(FakeAppService(8), 8)
+
+
+def test_complete_batch_refuses_when_the_next_label_is_not_the_last():
+    s = FakeAppService(8)
+    with pytest.raises(fixture.FixtureError, match="does not complete"):
+        fixture.complete_batch(s, fixture.preload(s, 3))
+    assert [v.version for v in s.versions()] == [0]
+
+
+def test_cli_rejects_short_preload_with_an_update_run(capsys):
+    assert fixture.main(["--fake", "--labels", "5"]) == 1
+    assert "would not complete the batch" in capsys.readouterr().err
 
 
 def test_cli_fake_runs_the_whole_scenario(tmp_path, capsys):

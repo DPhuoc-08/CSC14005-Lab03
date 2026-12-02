@@ -284,13 +284,27 @@ Each contract error code maps to a fixed message.
 
 **Intermediate outputs.** A `VersionInfo` row per attempt, with `served` moved only on acceptance or rollback. `rollback` accepts any accepted version and rejects the rest, as the contract says.
 
+## Real service: `app/backend.py` (Khang, #67)
+
+> Draft written by Claude for Khang to read and rewrite in his own words.
+
+**Flow.** `create_service(checkpoint)` loads the v0 checkpoint (#73) with `load_checkpoint`, the dev split of the checkpoint's dataset (ViReCAX if `meta` names none), and any saved state in `app_state/<weights hash>/`. `score` encodes new posts (#65) and queues them. `label` stores one label per post, last label wins. `maybe_update` waits for 128 pending labels, then trains one S2 batch. `versions` and `rollback` manage the served version.
+
+**Inputs and outputs.** Inputs are `Post` objects and labels from the moderator. Outputs follow the #66 contract: `ScoredPost` with three probabilities and risk = P(WARNING) + P(SEEDING), `LabelReceipt`, `UpdateResult`, `VersionInfo`. The test split is never read.
+
+**Design.** The update calls `s1_s3.update_batch`, the same function the S2 runner uses, so the app and the experiments cannot drift apart. The candidate is accepted only if dev Macro F1 is strictly higher than the served version; otherwise the served weights come back. State is a JSON file written through a temporary file and `os.replace`, plus one weight file per accepted version with its SHA-256, checked before loading (`torch.save` with `weights_only=True`; pickle only for the CPU test learner). Every operation is a transaction: on any error the old state and weights return, and `ServiceUnavailableError` is raised, so a retry is safe.
+
+**Training and inference.** Training uses the pending posts sorted by id, `batch_epochs` epochs from the checkpoint, on the CNN head only. The encoder stays frozen. Queue scores are recomputed lazily when the served version changes. A post whose text equals a dev post (same SHA-1) reuses that dev vector; this is a low demo risk and not handled. One lock serialises all calls, because Gradio runs each button in its own thread.
+
+**Outputs.** After a restart the served version, queue, labels and pending count are identical; Adam starts fresh. Regression tests show the runner is unchanged.
+
 ## End-to-end fixture: `app/fixture.py` (Hiệp, #69)
 
 **Flow.** `preload` scores `threshold + 1` synthetic postings through `Moderation.score_rows` (the UI path, so `build_text` K5 applies), confirms `threshold − 1` labels and adds the two duplicate-label cases (same label → `unchanged`, changed label → `replaced`). It stops one label before the batch, so the next label, given in the UI or by `complete_batch`, triggers the S2 update through `Moderation.label`.
 
 **Inputs and outputs.** Any `AppService`; the CLI chooses the backend with the same `create_service` as the UI launcher (`--fake` or `--checkpoint`). It prints and optionally writes JSON: the preload report, the update result, and for C3 `backend_startup_sec`, p50/p95 latency of out-of-cache scoring and peak RSS.
 
-**Design.** Postings are variants of `DEMO_POSTINGS` with ids `fixture-000…`, and their labels are synthetic, so nothing from ViReCAX or EMSCAD appears on screen. On the real backend the state persists, so rerunning gives `unchanged` labels and the same 127 pending; once the batch is used, the fixture refuses rather than building a wrong case. Nothing here reads test labels or trains outside the service.
+**Design.** Postings are variants of `DEMO_POSTINGS` with ids `fixture-000…`, and their labels are synthetic, so nothing from ViReCAX or EMSCAD appears on screen. On the real backend the state persists, so rerunning gives `unchanged` labels and the same 127 pending; once a version v ≥ 1 exists, the fixture refuses before scoring or labelling anything, so a refused run leaves the state unchanged. Nothing here reads test labels or trains outside the service.
 
 ## Upstream evidence script (Đạt)
 
