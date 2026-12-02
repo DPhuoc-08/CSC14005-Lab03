@@ -1,14 +1,16 @@
-% §III-B Model and Theory (issue #10, L-P2). Paste into the IEEE template in Prism.
-% Preamble needs: \usepackage{amsmath,amssymb,graphicx,algorithm,algpseudocode}
-% Figure: upload reports/figures/architecture.pdf. BibTeX: docs/report_drafts/model_theory.bib
+% §III-B Model and Theory (issue #10, L-P2; #23). Same text as sections/03-proposed-method.tex in Prism
+% (read on 2026-12-01). Preamble in Prism: amsmath, amssymb, graphicx, algorithm, algorithmic (not algpseudocode).
+% Figure: architecture.pdf is reports/figures/architecture.pdf. BibTeX: docs/report_drafts/model_theory.bib
 % (nguyen2026virecax and sanh2019distilbert come from the #9 entries; do not add them twice).
+% sec:method-improve is defined in the same Prism file, outside this subsection.
 % Code references: quocnguyenx43/ViReCAX, commit 223137a.
 
 \subsection{Model and Theory}
-\label{sec:model}
+\label{sec:method-model}
+% OWNER: Khang | MAX WORDS: 800 | MUST INCLUDE: figure stub "DistilBERT-CNN architecture" (fig:arch), algorithm stub "S1–S3" (alg:s123) | REQ: Y03, Y14
 
 \subsubsection{DistilBERT-CNN}
-We study the DistilBERT-CNN classifier of the target paper~\cite{nguyen2026virecax}, shown in Fig.~\ref{fig:architecture}; layer sizes follow the reference code. Each posting is serialized into one string of captioned fields, tokenized, and truncated or padded to $L=512$ tokens. The multilingual DistilBERT encoder~\cite{sanh2019distilbert} returns hidden states $\mathbf{H}_1,\dots,\mathbf{H}_L\in\mathbb{R}^{768}$, which are averaged over \emph{all} positions, padding included:
+We study the DistilBERT-CNN classifier of the target paper~\cite{nguyen2026virecax}, shown in Fig.~\ref{fig:arch}; layer sizes follow the reference code. Each posting is serialized into one string of captioned fields, tokenized, and truncated or padded to $L=512$ tokens. The multilingual DistilBERT encoder~\cite{sanh2019distilbert} returns hidden states $\mathbf{H}_1,\dots,\mathbf{H}_L\in\mathbb{R}^{768}$, which are averaged over \emph{all} positions, padding included:
 \begin{equation}
 \mathbf{h}=\frac{1}{L}\sum_{i=1}^{L}\mathbf{H}_i .
 \label{eq:pool}
@@ -25,8 +27,8 @@ where $C=3$ for ViReCAX and $C=2$ for EMSCAD. For $C=3$ the head has 218{,}723 t
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{architecture.pdf}
-\caption{DistilBERT-CNN with a frozen encoder. Output sizes are shown on the right; only the dashed block is trained.}
-\label{fig:architecture}
+\caption{DistilBERT-CNN with a frozen encoder. Output sizes are shown on the right; only the blue dashed block is trained.}
+\label{fig:arch}
 \end{figure}
 
 \subsubsection{Objective and optimizer}
@@ -47,33 +49,33 @@ v_t &= \beta_2 v_{t-1}+(1-\beta_2)\,g_t^{2},\\
 We use $\eta=10^{-3}$ as in the code (the paper reports $0.01$), the PyTorch defaults $\beta_1=0.9$, $\beta_2=0.999$, $\epsilon=10^{-8}$, and minibatches of 32.
 
 \subsubsection{Online strategies}
-The head is first trained on the initial set $D_0$ (20\% of the training data) for at most 20 epochs, stopping after 5 epochs without a lower development loss and keeping the lowest-loss weights. The remaining 80\% arrives as $K=52$ batches $B_1,\dots,B_K$ of 128 postings. The online phase starts with a new Adam optimizer, whose state is then carried across batches, and each update runs $E$ epochs. Algorithm~\ref{alg:online} separates the weights being trained, $\theta$, from the accepted version $\theta^\ast$, selected by Macro F1 on the development set $V$. S3 also applies this selection, and at every $M$-th batch ($M=4$) it trains on the last $M$ batches merged, \emph{instead of} on $B_k$ alone.
+The head is first trained on the initial set $D_0$ (20\% of the training data) for at most 20 epochs, stopping after 5 epochs without a lower development loss and keeping the lowest-loss weights. The remaining 80\% arrives as $K=52$ batches $B_1,\dots,B_K$ of 128 postings; 94 shuffled stream examples are discarded because they do not fill a batch. The online phase starts with a new Adam optimizer, whose state is then carried across batches, and each update runs $E$ epochs. Algorithm~\ref{alg:s123} separates the weights being trained, $\theta$, from the accepted version $\theta^\ast$, selected by Macro F1 on the development set $V$. S3 also applies this selection, and at every $M$-th batch ($M=4$) it trains on the last $M$ batches merged, \emph{instead of} on $B_k$ alone.
 
 \begin{algorithm}[!t]
 \caption{Online strategies S1, S2 and S3}
-\label{alg:online}
+\label{alg:s123}
 \begin{algorithmic}[1]
-\Require initial set $D_0$, batches $B_1,\dots,B_K$, development set $V$, strategy $s$, epochs $E$, merge factor $M$
-\State $\theta\gets\Call{TrainInitial}{D_0,V}$
-\State $\theta^\ast\gets\theta$;\quad $F^\ast\gets\Call{MacroF1}{\theta,V}$
-\For{$k=1,\dots,K$}
-  \If{$s=\mathrm{S3}$ \textbf{and} $k \bmod M=0$}
-    \State $D\gets B_{k-M+1}\cup\dots\cup B_k$
-  \Else
-    \State $D\gets B_k$
-  \EndIf
-  \State $\theta\gets\Call{AdamTrain}{\theta,D,E}$ \Comment{Eqs.~\eqref{eq:ce}, \eqref{eq:adam}}
-  \State $F\gets\Call{MacroF1}{\theta,V}$
-  \If{$s=\mathrm{S1}$ \textbf{or} $F>F^\ast$}
-    \State $\theta^\ast\gets\theta$;\quad $F^\ast\gets F$
-  \Else
-    \State $\theta\gets\theta^\ast$ \Comment{$\dagger$ our implementation only}
-  \EndIf
-\EndFor
+\REQUIRE initial set $D_0$, batches $B_1,\dots,B_K$, development set $V$, strategy $s$, epochs $E$, merge factor $M$
+\STATE $\theta\gets\text{\textsc{TrainInitial}}(D_0,V)$
+\STATE $\theta^\ast\gets\theta$;\quad $F^\ast\gets\text{\textsc{MacroF1}}(\theta,V)$
+\FOR{$k=1,\dots,K$}
+  \IF{$s=\mathrm{S3}$ \textbf{and} $k \bmod M=0$}
+    \STATE $D\gets B_{k-M+1}\cup\dots\cup B_k$
+  \ELSE
+    \STATE $D\gets B_k$
+  \ENDIF
+  \STATE $\theta\gets\text{\textsc{AdamTrain}}(\theta,D,E)$ \COMMENT{Eqs.~\eqref{eq:ce}, \eqref{eq:adam}}
+  \STATE $F\gets\text{\textsc{MacroF1}}(\theta,V)$
+  \IF{$s=\mathrm{S1}$ \textbf{or} $F>F^\ast$}
+    \STATE $\theta^\ast\gets\theta$;\quad $F^\ast\gets F$
+  \ELSE
+    \STATE $\theta\gets\theta^\ast$ \COMMENT{$\dagger$ our implementation only}
+  \ENDIF
+\ENDFOR
 \end{algorithmic}
 \end{algorithm}
 
 The line marked $\dagger$ is a deliberate difference. In the reference code, \texttt{reload\_model()} loads a checkpoint only when the number of the best-scoring version changes. A rejected update therefore stays in the trainer's memory and the next batch continues from it: the development selection changes which version counts as best, not the training trajectory. The paper says that the old model remains in use; we implement this as a rollback of the weights, leaving the optimizer state unchanged. We also keep the old version on ties. Finally, from a clean state the S3 script skips the first streamed posting, unlike the S1 and S2 scripts; we do not reproduce this.
 
 \subsubsection{Forgetting and the stability--plasticity trade-off}
-Training a neural network sequentially on new data can overwrite the weights that encoded earlier data, known as catastrophic forgetting or interference~\cite{mccloskey1989catastrophic,french1999catastrophic}. A learner needs plasticity to absorb new batches and stability to retain old knowledge, and increasing one tends to cost the other~\cite{mermillod2013stability}. In our setting the frozen encoder keeps the representation $\mathbf{h}$ fixed, so any forgetting arises in the head. S1 favours plasticity: every update is kept, whether or not it helps. S2 with rollback favours stability: it discards updates that do not improve development Macro F1, but also discards what their batches could teach, and its choice depends on a finite development set, which therefore cannot give an unbiased final estimate. S3 revisits $B_{k-M+1},\dots,B_{k-1}$ in each merged update, a limited form of rehearsal. In deployment this caution has a practical limit: a candidate is rejected whenever development Macro F1 does not strictly increase, so confirmed labels can arrive without changing the served version. Section~III-C describes the moderation queue and the S2 update loop built on this rule.
+Training a neural network sequentially on new data can overwrite the weights that encoded earlier data, known as catastrophic forgetting or interference~\cite{mccloskey1989catastrophic,french1999catastrophic}. A learner needs plasticity to absorb new batches and stability to retain old knowledge, and increasing one tends to cost the other~\cite{mermillod2013stability}. In our setting the frozen encoder keeps the representation $\mathbf{h}$ fixed, so any forgetting arises in the head. S1 favours plasticity: every update is kept, whether or not it helps. S2 with rollback favours stability: it discards updates that do not improve development Macro F1, but also discards what their batches could teach, and its choice depends on a finite development set, which therefore cannot give an unbiased final estimate. S3 revisits $B_{k-M+1},\dots,B_{k-1}$ in each merged update, a limited form of rehearsal. In deployment this caution has a practical limit: a candidate is rejected whenever development Macro F1 does not strictly increase, so confirmed labels can arrive without changing the served version. Section~\ref{sec:method-improve} describes the moderation queue and the S2 update loop built on this rule.
