@@ -183,7 +183,10 @@ def test_concurrent_label_and_update_stay_consistent(tmp_path):
     assert not any(t.is_alive() for t in threads) and not errors
     used = sum(v.n_labels_used for v in s.versions())
     pending = s.label(posts[0].post_id, "WARNING").pending
-    assert used + pending == 12 and used % 4 == 0  # mỗi nhãn được dùng đúng một lần hoặc đang chờ
+    # mỗi nhãn được dùng đúng một lần hoặc đang chờ. Số nhãn mỗi lần cập nhật là TẤT CẢ `pending` lúc gọi (>= 4,
+    # có thể 5 hay 6 khi luồng kia vừa gán thêm), nên không đòi bội của 4.
+    assert used + pending == 12
+    assert all(v.n_labels_used >= 4 for v in s.versions()[1:])
     assert sum(v.served for v in s.versions()) == 1
 
 
