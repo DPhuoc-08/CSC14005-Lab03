@@ -3,14 +3,14 @@
 % Figure: upload docs/report_drafts/update_loop.pdf (built from update_loop.tex) next to architecture.pdf.
 % Sources: app.md §2, §4, §5; app/service.py (#66, behaviour contract); app/moderation.py (#68: build_text, title/body
 % required, 10,000 characters per field); learners/encoder.py (#65); app/checkpoint.py (#73: v0 and batch_epochs);
-% PR #107 (#67, backend, NOT merged at 9b61fde): persistence and the shared update_batch -> marked "proposed".
+% app/backend.py (#67, merged in PR #107 at b25097d): persistence and the shared update_batch.
 % Terms follow app.md §4 (posting, risk score, queue, confirmed label, batch, candidate, served version, dev check, rollback).
 % Reviewer: Hiệp (#64, reassigned from Khang) - check input format, pooling, out-of-cache encoding and the dev/test boundary against §III-B.
 % Labels: sec:method-update, fig:loop, alg:app are new; alg:s123 and sec:method-model come from §III-B (Khang).
 
 \subsubsection{Update loop}
 \label{sec:method-update}
-Fig.~\ref{fig:loop} follows a posting from the form to the served version, and Algorithm~\ref{alg:app} gives the four service calls. Blocks marked \emph{proposed} belong to the real backend, which is still under review; the user interface already runs them against a fake service with the same interface.
+Fig.~\ref{fig:loop} follows a posting from the form to the served version, and Algorithm~\ref{alg:app} gives the four service calls. The user interface calls the same interface whether it runs on the real backend or on a labelled fake service used for testing.
 
 \textbf{Scoring.} A posting arrives through a form or a CSV file with the ViReCAX fields; title and body are required. The fields are joined by the training template (K5), so the model sees the same text format as in training. A posting from the embedding cache reuses its vector; any other posting is encoded on the fly by the same frozen DistilBERT with the same truncation and mean pooling (Section~\ref{sec:method-model}). The CNN head of the served version $v^\ast$ returns three probabilities, and the risk score is $P(\mathrm{WARNING})+P(\mathrm{SEEDING})$. Scoring a posting again updates its entry instead of duplicating it, and reusing an identifier for different text is rejected.
 
@@ -23,7 +23,7 @@ Fig.~\ref{fig:loop} follows a posting from the form to the served version, and A
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\columnwidth]{update_loop.pdf}
-\caption{Scoring path (left) and S2 update loop (right) of the moderation queue. Dashed blocks are proposed.}
+\caption{Scoring path (left) and S2 update loop (right) of the moderation queue. Shaded blocks are model components; orange blocks are human actions.}
 \label{fig:loop}
 \end{figure}
 

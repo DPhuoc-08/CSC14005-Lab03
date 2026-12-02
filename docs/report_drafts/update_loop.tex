@@ -2,7 +2,7 @@
 % Same build style as reports/figures/architecture.tex. Build: tectonic update_loop.tex (or pdflatex), then upload
 % update_loop.pdf to Prism next to architecture.pdf.
 % Sources: reports/proposals/app.md §2, §5; app/service.py (#66); app/moderation.py (#68); learners/encoder.py (#65);
-% app/checkpoint.py (#73); app/backend.py in PR #107 (#67, not merged: blocks marked "proposed").
+% app/checkpoint.py (#73); app/backend.py (#67, merged in PR #107 at b25097d).
 \documentclass[tikz,border=3pt]{standalone}
 \usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric}
 \begin{document}
@@ -11,7 +11,7 @@
   box/.style={draw, rounded corners=1.5pt, align=center, text width=44mm, inner sep=2.5pt, font=\footnotesize},
   model/.style={box, fill=blue!8},
   human/.style={box, fill=orange!12},
-  prop/.style={box, dashed},
+  prop/.style={box},
   dec/.style={draw, diamond, aspect=2.4, align=center, inner sep=0.5pt, font=\footnotesize},
   arr/.style={-{Stealth[length=1.6mm]}, thick},
   lab/.style={font=\scriptsize, text=black!75}
@@ -26,7 +26,7 @@
 \node[human] (label) at (0,-7.8) {Moderator confirms label\\(latest label counts)};
 % update loop (right column, x = 4.6)
 \node[dec] (full) at (5.2,-7.8)  {128 new\\labels?};
-\node[prop, text width=34mm] (cand) at (5.2,-6.4) {Candidate: $E$ epochs\\from $v^\ast$ (S2, proposed)};
+\node[prop, text width=34mm] (cand) at (5.2,-6.4) {Candidate: $E$ epochs\\from $v^\ast$ (S2)};
 \node[dec] (dev) at (5.2,-5.0)  {dev Macro F1\\$>$ served?};
 \node[prop, text width=34mm] (acc) at (5.2,-3.6) {Accept: candidate\\becomes $v^\ast$};
 \node[prop, text width=26mm] (rej) at (8.6,-5.0) {Reject: restore\\$v^\ast$ weights (K10)};
