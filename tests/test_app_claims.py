@@ -32,7 +32,7 @@ def test_dev_c1_c2_tables_and_facts(lab):
     assert facts["_meta"]["e_star"]["virecax"] == 1
     assert facts["virecax.c1_time.dev.train_sec_offline"]["mean"] == pytest.approx(5.0)
     assert facts["virecax.c1_time.dev.train_sec_s2_update"]["mean"] == pytest.approx(0.1)
-    assert facts["virecax.c1_time.dev.speedup"]["mean"] == pytest.approx(50.0)
+    assert "virecax.c1_time.dev.speedup" not in facts  # run gốc ở các phiên riêng: chỉ cặp `*_timing` mới cho tỷ lệ
     d = facts["virecax.c1_s2_vs_offline.dev.diff_macro_f1"]
     assert d["ci_low"] <= d["mean"] <= d["ci_high"] and d["B"] == 50
     for k in (10, 20, 30):
@@ -41,6 +41,7 @@ def test_dev_c1_c2_tables_and_facts(lab):
         assert 0 <= facts[f"virecax.c2_top{k}.dev.recall_risk"]["mean"] <= 1
     c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
     assert "Linux x86_64 cpu-x" in c1.loc[0, "device"] and c1.loc[0, "E_star"] == 1
+    assert "separate sessions" in c1.loc[0, "time_status"] and pd.isna(c1.loc[0, "speedup"])
     c2 = pd.read_csv(paths.reports / "tables" / "c2_virecax_dev.csv")
     assert list(c2["k_percent"]) == [10, 20, 30]
     assert (paths.reports / "figures" / "c2_virecax_dev.png").exists()
