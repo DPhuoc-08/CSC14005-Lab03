@@ -1,7 +1,7 @@
 # End-to-end test script and measurement status for the app (issue #69, L-O5)
 
 Owner: Hiệp. Rules: the app never reads test labels; every number below records commit, device and data split.
-Registered before any number: rows `C1` and `C2` of `reports/registry.csv` (margin and control confirmed by DPhuoc-08 on #62, 2026-11-29). The C2 control is the simulated arrival order (row order of the split); it is not true arrival order. C3 must be registered (#69 step 4) in the registry before its first measurement; it is not registered yet.
+Registered before any number: rows `C1` and `C2` of `reports/registry.csv` (margin and control confirmed by DPhuoc-08 on #62, 2026-11-29). The C2 control is the simulated arrival order (row order of the split); it is not true arrival order. C3 is registered in row `C3` (commit `465fb2a`, 2026-12-01), before any measurement; its comparison with the paper architecture is descriptive (service and step counts only).
 
 ## 1. Flow to test (needs #67 backend and #68 UI)
 
@@ -17,7 +17,19 @@ Registered before any number: rows `C1` and `C2` of `reports/registry.csv` (marg
 | 6 | Restore an older checkpoint | the served model and its dev F1 equal those logged for that version | pass/fail |
 | 7 | Restart the app | the queue, labelled pool and version list are the same as before | pass/fail |
 
-Fixtures: the 127 to 128 labels fixture and the duplicate-label cases are synthetic and handed to #25 together with the command that loads them (checkpoint v0 from #73).
+Fixtures: `lab03.app.fixture` builds the 127 to 128 labels case and the duplicate-label cases of step 3b from synthetic postings (variants of the UI demo postings, synthetic labels; no ViReCAX or EMSCAD text, so they can be shown in the video of #25). Postings go through the same scoring path as the UI (`build_text`, K5).
+
+```bash
+export PYTHONPATH=src
+python -m lab03.app.fixture --fake                     # whole scenario on the fake backend (#66): quick check
+python -m lab03.app.fixture --checkpoint PATH          # real backend: preload 127 labels into app_state/
+python -m lab03.app.ui --checkpoint PATH               # then label `fixture-127` in the UI: 127 -> 128 starts the S2 update
+python -m lab03.app.fixture --checkpoint PATH --through-update --json e2e.json   # same flow without the UI
+```
+
+Rerunning the preload on the same state changes nothing (same labels give `unchanged`). Once the batch has been used by an update the fixture stops with an error; delete the state directory under `app_state/` to rebuild the case. Branch: on the fake backend the first two updates are accepted and the third is rejected (`fake.CANDIDATE_F1`). On the real backend the branch depends on the model, so the video and §V-C state the branch that was observed.
+
+**Status on 2026-12-02 (real backend of PR #107 at `56282e0`, checkpoint v0, Kaggle CPU, synthetic postings, `threshold=8`; run by Khang, reported on #107):** step 2 passed (12 out-of-cache postings scored); step 4 observed the **rejected** branch (candidate dev F1 0.3134 against served 0.4708; served version stays v0, v1 listed as rejected); step 7 passed (versions and queue identical after restart, rescoring differs by 0.0). Not yet run on the real model: the 128-label fixture, the accepted branch and rollback (steps 3c, 5 accepted case, 6). These remain for the run with this fixture.
 
 Allowed data: synthetic posts and EMSCAD public posts; ViReCAX only if the data was obtained from the authors. No test label is read at any step. Dummy-learner results, baseline results (`runs/`) and real-app results are recorded in three separate tables and never mixed.
 
@@ -32,4 +44,4 @@ The test numbers come only from the single unlock of #16 (ViReCAX) and #19 (EMSC
 
 ## 3. C3 status
 
-`not measured` until the backend (#67) and UI (#68) run. When they do, record: number of services and install steps (from #63), startup time, peak RAM, and p50/p95 scoring latency, each with commit and device. Report C3 as `not measured` in §V-C and §V-F if no run exists by the 09/12 draft.
+`not measured` until the backend (#67) and UI (#68) run. When they do, record: number of services and install steps (from #63), startup time, peak RAM, and p50/p95 scoring latency, each with commit and device. The fixture command measures the backend part in one run: `python -m lab03.app.fixture --checkpoint PATH --through-update --measure 50 --json c3.json` reports `backend_startup_sec` (service creation: checkpoint, cache, dev and state; without building the Gradio page), `c3_scoring` (p50/p95 over 50 new out-of-cache postings scored one by one; the first call includes loading the encoder and is reported separately) and `peak_rss_mb` (Linux and macOS via `resource`, Windows needs `psutil`). Record the commit, device and whether `app_state/` existed before the run. Report C3 as `not measured` in §V-C and §V-F if no run exists by the 09/12 draft.

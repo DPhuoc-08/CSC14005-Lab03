@@ -298,6 +298,14 @@ Each contract error code maps to a fixed message.
 
 **Outputs.** After a restart the served version, queue, labels and pending count are identical; Adam starts fresh. Regression tests show the runner is unchanged.
 
+## End-to-end fixture: `app/fixture.py` (Hiệp, #69)
+
+**Flow.** `preload` scores `threshold + 1` synthetic postings through `Moderation.score_rows` (the UI path, so `build_text` K5 applies), confirms `threshold − 1` labels and adds the two duplicate-label cases (same label → `unchanged`, changed label → `replaced`). It stops one label before the batch, so the next label, given in the UI or by `complete_batch`, triggers the S2 update through `Moderation.label`.
+
+**Inputs and outputs.** Any `AppService`; the CLI chooses the backend with the same `create_service` as the UI launcher (`--fake` or `--checkpoint`). It prints and optionally writes JSON: the preload report, the update result, and for C3 `backend_startup_sec`, p50/p95 latency of out-of-cache scoring and peak RSS.
+
+**Design.** Postings are variants of `DEMO_POSTINGS` with ids `fixture-000…`, and their labels are synthetic, so nothing from ViReCAX or EMSCAD appears on screen. On the real backend the state persists, so rerunning gives `unchanged` labels and the same 127 pending; once a version v ≥ 1 exists, the fixture refuses before scoring or labelling anything, so a refused run leaves the state unchanged. Nothing here reads test labels or trains outside the service.
+
 ## Upstream evidence script (Đạt)
 
 `scripts/upstream_evidence.py` reads the original ViReCAX results at commit `223137a` and prints a Markdown report. It downloads public CSV logs and version-1 JSON records or reads them from `--checkout`, which must point to the pinned revision. It reads the local ViSoBERT cache manifest for the pooler seed and checksum.
