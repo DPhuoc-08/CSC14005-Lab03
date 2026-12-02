@@ -1,0 +1,10 @@
+batch_epochs: 5
+batch_size: 128
+dataset: emscad
+init_epochs: 20
+init_frac: 0.2
+init_patience: 5
+learner: distilbert-cnn
+manifest_sha256: e7c14c2253907781cfefc0e845f5bfa28affb2533c991c40adee243ad4e82260
+seed: 0
+strategy: s1
