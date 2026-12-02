@@ -108,6 +108,19 @@ def test_forbidden_files():
         assert piece in bad["detail"]
 
 
+def test_forbidden_files_allows_only_errors_tables():
+    ok = ["code/src/a.py", "code/reports/registry.csv", "code/reports/tables/errors_cm_emscad_s2_e5_dev.csv"]
+    assert cs.check_forbidden(ok)["status"] == "PASS"
+    bad = cs.check_forbidden(ok + ["code/reports/tables/main_dev.csv", "code/runs/errors_x.csv",
+                                    "code/reports/errors_cm.csv", "code/reports/tables/sub/errors_cm.csv",
+                                    "code/reports/tables/xerrors_cm.csv", "reports/tables/errors_cm.csv"])
+    assert bad["status"] == "FAIL"
+    for piece in ("tables/main_dev.csv", "runs/errors_x.csv", "reports/errors_cm.csv", "sub/errors_cm.csv",
+                  "xerrors_cm.csv", " reports/tables/errors_cm.csv"):
+        assert piece in bad["detail"]
+    assert "errors_cm_emscad" not in bad["detail"]
+
+
 def test_video_unverified_without_ffprobe(tmp_path, no_ffprobe):
     v = tmp_path / "v.mp4"
     v.write_bytes(b"x")
