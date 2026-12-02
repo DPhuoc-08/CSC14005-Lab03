@@ -88,9 +88,9 @@ Macro F1 is the unweighted mean over classes, so every class counts equally. The
 
 ### B. Reproduction protocol and differences
 
-**Data and stream.** We use ViReCAX and EMSCAD, a public English set of real and fake job postings. For each dataset, 20% of the training posts form the initial set and the rest a stream of 52 batches of 128 posts, fixed per seed (0, 1, 2).
+**Data and stream.** We use ViReCAX and EMSCAD, a public English set of real and fake job postings. For each dataset and seed (0, 1, 2), the initial set contains 1,687 posts. The stream contains 6,656 posts in 52 batches of 128. The 94 posts left over after forming full batches are unused.
 
-**Systems.** Offline 100% trains once on the whole training set. S1, S2 and S3 follow the paper (Section IV-A) with $E\in\{1,5\}$. "Offline 20%" is version 0 of the S1 runs. The app serves S2.
+**Systems.** Offline 100% trains once on the initial set and all 52 batches, totaling 8,343 posts. S1, S2 and S3 follow the paper (Section IV-A) with $E\in\{1,5\}$. "Offline 20%" is version 0 of the S1 runs. The app serves S2.
 
 **Roles of the splits.** Dev selects the served version in S2 and S3 and fixes $E^*$, so dev numbers are selection numbers; the 06/12 draft labels them "dev", and reported results are test numbers after the unlock. The embedding step reads texts of all splits but no label. Test labels sit in one file that a single function opens; without the unlock flag the code never reads it. Each dataset is unlocked once, logged before any test table is written; a second unlock needs a recorded reason.
 
@@ -192,14 +192,14 @@ To reproduce the table from the [baseline runs](../../runs), run `PYTHONPATH=src
 
 ### C. Evidence for the moderation claims
 
-**C1. Training time and quality.** The paired timing runs compare full offline training with an S2 update at E*=5 on one Kaggle CPU session. Development quality differences come from the original runs. The lower 95% confidence bound is below the registered −0.02 margin on both datasets. The limited number of accepted updates describes how often the served model changes and does not establish the cause of the quality gap. [Timing runs and session provenance](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/101) · [Accepted-update facts](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/105)
+**C1. Training time and quality.** All 15 timing runs used one Kaggle CPU session. Their `*_timing` metadata record a four-core Intel(R) Xeon(R) CPU @ 2.20 GHz and training commit `9d14cdf`. On dev, C1 meets the time condition (a) on both datasets. One S2 update at E*=5 takes less training time than full offline retraining. C1 is not met on quality (b) because both lower 95% confidence bounds fall below the registered −0.02 margin. The quality differences come from the original runs, and the final verdict uses test after the unlock. The accepted-update counts describe how often the served model changes. [Timing runs and session provenance](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/101) · [Accepted-update facts](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/105)
 
-| Dataset | Offline train (s) | S2 update (s) | Offline / update | Macro F1 difference [95% CI] | Updates accepted (seeds 0/1/2) |
+| Dataset | Offline train (s, mean ± SD) | S2 update (s) | Offline / update | Macro F1 difference [95% CI] | Updates accepted (seeds 0/1/2) |
 | --- | --- | --- | --- | --- | --- |
-| ViReCAX | 1429.50 | 5.263 | 271.62× | −0.0269 [−0.0453, −0.0080] | 5/4/4 |
-| EMSCAD | 1214.98 | 5.252 | 231.32× | −0.0353 [−0.0636, −0.0062] | 6/5/5 |
+| ViReCAX | 1429.50 ± 3.76 | 5.263 | 271.62× | −0.0269 [−0.0453, −0.0080] | 5/4/4 |
+| EMSCAD | 1214.98 ± 343.02 | 5.252 | 231.32× | −0.0353 [−0.0636, −0.0062] | 6/5/5 |
 
-**C2. Early recall.** Each row shows the recall difference between risk ordering and split-row order, with paired 95% confidence intervals. Split-row order simulates arrival. The stratified EMSCAD split gives no verified chronological order. Both datasets show positive development differences at the registered budgets. [Registered protocol](../../reports/registry.csv)
+**C2. Early recall.** Risk scores come from the S2 model served after the last batch at E*=5. Each row shows the recall difference between risk ordering and split-row order, with paired 95% confidence intervals. Split-row order simulates arrival. The stratified EMSCAD split gives no verified chronological order. On dev, the lower 95% confidence bound is above zero at every registered budget on both datasets. The final assessment uses test. [Registered protocol](../../reports/registry.csv)
 
 | Review budget | ViReCAX Δ recall [95% CI] | EMSCAD Δ recall [95% CI] |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ To reproduce the table from the [baseline runs](../../runs), run `PYTHONPATH=src
 
 ### D. Error analysis
 
-Each matrix sums the three dev confusion matrices from S2 at E*=5 using the version served after the last batch. ViReCAX has 1,828 errors across 3,615 predictions, including 741 abnormal predictions assigned CLEAN. EMSCAD has 239 errors across 5,265 predictions, including 139 FAKE predictions assigned REAL. These counts describe model errors on dev. Padding and class imbalance are hypotheses for follow-up tests. Source tables and the expanded §V-D draft are under [#103](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/103) and [#104](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/104). Masked examples remain pending [#31](https://github.com/DPhuoc-08/CSC14005-Lab03/issues/31).
+Each matrix sums the three dev confusion matrices from S2 at E*=5 using the version served after the last batch. ViReCAX has 1,828 errors across 3,615 predictions, including 741 instances of an abnormal posting predicted CLEAN. EMSCAD has 239 errors across 5,265 predictions, including 139 instances of a FAKE posting predicted REAL. The counts pool predictions across seeds. Padding and class imbalance are hypotheses for follow-up tests. Source tables and the expanded §V-D draft are under [#103](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/103) and [#104](https://github.com/DPhuoc-08/CSC14005-Lab03/pull/104). Masked examples remain pending [#31](https://github.com/DPhuoc-08/CSC14005-Lab03/issues/31).
 
 **ViReCAX dev**
 
@@ -234,7 +234,7 @@ Each matrix sums the three dev confusion matrices from S2 at E*=5 using the vers
 
 **(a) Epoch choice.** Table 16 lists E = 1 and E = 5 for every strategy. Versions are picked on dev (D10), but the text highlights "52.62% with just one epoch of training under Strategy 3" (p. 19), comparing epoch settings on test scores. We choose E on dev.
 
-**(b) Variability.** The paper gives no seed count or interval (D9), while describing performance as significantly enhanced (p. 20). Its E=1 test Macro F1 values are 52.62 for S3 and 50.67 for S2, a gap of 1.95 percentage points. On our ViReCAX development set, the standard deviations are 3.37 and 4.52 percentage points for S3 and S2, respectively. The registered S2 minus S3 difference has a dev 95% interval of [−0.0314, −0.0060] in Macro F1 units. The test interval remains pending #16.
+**(b) Variability.** The paper gives no seed count or interval (D9), while describing performance as significantly enhanced (p. 20). Its E=1 test Macro F1 values are 52.62 for S3 and 50.67 for S2, a gap of 1.95 percentage points. On our ViReCAX development set at E=1, the standard deviations are 3.37 and 4.52 percentage points for S3 and S2, respectively. The registered S2 minus S3 difference at E=1 has a dev 95% interval of [−0.0314, −0.0060] in Macro F1 units. The test interval remains pending #16.
 
 **(c) The offline 20% row.** Accuracy, precision and recall (56.14 / 58.98 / 53.90, Table 16) repeat those of the offline 100% row in Table 12 (p. 18), while the F1 values differ (53.64 and 56.32, D16). Our version 0 scores 42.62 ± 5.97% Macro F1 on dev.
 
