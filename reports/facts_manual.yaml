@@ -253,7 +253,7 @@ error_analysis_virecax_dev_s2_e5:
     errors_le512_tokens: 1525
     predictions_gt512_tokens: 582
     errors_gt512_tokens: 303
-  source: "ViReCAX dev, S2, E*=5, seeds 0-2 summed (3615 predictions), model served after the last batch: reports/tables/errors_cm_norm_virecax_s2_e5_dev.csv, errors_types_virecax_s2_e5_dev.csv and errors_length_virecax_s2_e5_dev.csv on branch docs/31-virecax-dev-errors at 5ec6250 (issue #31)"
+  source: "ViReCAX dev, S2, E*=5, seeds 0-2 summed (3615 predictions), model served after the last batch: reports/tables/errors_cm_virecax_s2_e5_dev.csv, errors_cm_norm_virecax_s2_e5_dev.csv, errors_types_virecax_s2_e5_dev.csv and errors_length_virecax_s2_e5_dev.csv on main (issue #31); figure reports/figures/errors_cm_virecax_s2_e5_dev.png"
 
 error_analysis_emscad_dev_s2_e5:
   value:
@@ -275,4 +275,4 @@ error_analysis_emscad_dev_s2_e5:
     errors_le512_tokens: 109
     predictions_gt512_tokens: 3714
     errors_gt512_tokens: 130
-  source: "EMSCAD dev, S2, E*=5, seeds 0-2 summed (5265 predictions), model served after the last batch: reports/tables/errors_types_emscad_s2_e5_dev.csv and errors_length_emscad_s2_e5_dev.csv at 3370f1d (PR #99, issue #31)"
+  source: "EMSCAD dev, S2, E*=5, seeds 0-2 summed (5265 predictions), model served after the last batch: reports/tables/errors_cm_emscad_s2_e5_dev.csv, errors_types_emscad_s2_e5_dev.csv and errors_length_emscad_s2_e5_dev.csv on main (PR #99, issue #31); figure reports/figures/errors_cm_emscad_s2_e5_dev.png"
