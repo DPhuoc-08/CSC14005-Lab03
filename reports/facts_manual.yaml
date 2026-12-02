@@ -213,3 +213,29 @@ encoder_dropout_rate:
 adam_betas:
   value: [0.9, 0.999]
   source: "PyTorch defaults for torch.optim.Adam, as in Kingma and Ba (2015)"
+
+error_analysis_virecax_dev_s2_e5:
+  value:
+    recall_clean: 0.5684
+    recall_warning: 0.4569
+    recall_seeding: 0.4183
+    rate_clean_to_warning: 0.1866
+    rate_clean_to_seeding: 0.2449
+    rate_warning_to_clean: 0.3173
+    rate_warning_to_seeding: 0.2259
+    rate_seeding_to_clean: 0.404
+    rate_seeding_to_warning: 0.1777
+    share_abnormal_to_clean: 0.4054
+    rate_abnormal_to_clean: 0.3549
+    share_seeding_warning_confusions: 0.2341
+    error_rate_le512_tokens: 0.5028
+    error_rate_gt512_tokens: 0.5206
+  source: "ViReCAX dev, S2, E*=5, seeds 0-2 summed (3615 predictions), model served after the last batch: reports/tables/errors_cm_norm_virecax_s2_e5_dev.csv, errors_types_virecax_s2_e5_dev.csv and errors_length_virecax_s2_e5_dev.csv on branch docs/31-virecax-dev-errors at 5ec6250 (issue #31)"
+
+error_analysis_emscad_dev_s2_e5:
+  value:
+    rate_fake_to_real: 0.5388
+    rate_real_to_fake: 0.02
+    error_rate_le512_tokens: 0.0703
+    error_rate_gt512_tokens: 0.035
+  source: "EMSCAD dev, S2, E*=5, seeds 0-2 summed (5265 predictions), model served after the last batch: reports/tables/errors_types_emscad_s2_e5_dev.csv and errors_length_emscad_s2_e5_dev.csv at 3370f1d (PR #99, issue #31)"
