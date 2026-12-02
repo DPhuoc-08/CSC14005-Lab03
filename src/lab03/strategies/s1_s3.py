@@ -12,7 +12,10 @@ hiện tại rồi ghi **bản ứng viên** k (F1 dev, xác suất dev/test, c�
 from __future__ import annotations
 
 import time
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Callable, Sequence
+
+import numpy as np
 
 from lab03.contracts import Learner, RunLogger, Splits, Stream
 from lab03.strategies import register
@@ -26,26 +29,59 @@ def batch_ids(stream: Stream, k: int, merge_every: int | None) -> list[str]:
     return list(stream.batches[k - 1])
 
 
+@dataclass
+class BatchUpdate:
+    """Kết quả cập nhật một lô: bản ứng viên, quyết định nhận, và (best_f1, best_state) sau quyết định."""
+
+    f1: float
+    accepted: bool
+    train_sec: float
+    dev_probs: np.ndarray
+    best_f1: float
+    best_state: Any
+
+
+def update_batch(learner: Learner, texts: Sequence[str], labels: Sequence[int], epochs: int,
+                 dev_texts: Sequence[str], dev_y: np.ndarray, best_f1: float, best_state: Any,
+                 select_on_dev: bool, record: Callable[[bool, float, np.ndarray], None] | None = None,
+                 metric: Callable[[np.ndarray, np.ndarray], float] = dev_macro_f1) -> BatchUpdate:
+    """Cập nhật MỘT lô: học tiếp `epochs` epoch, chấm dev, nhận nếu F1 > best_f1 (S1: luôn nhận).
+
+    Dùng chung cho runner (`_online`) và backend của app (#67). `record(accepted, train_sec, dev_probs)` được
+    gọi khi learner còn giữ bản ứng viên, TRƯỚC khi `restore()` bản tốt nhất nếu bị từ chối.
+    """
+    t0 = time.perf_counter()
+    learner.fit(texts, labels, epochs=epochs)
+    train_sec = time.perf_counter() - t0
+    dev_probs = learner.predict_proba(dev_texts)
+    f1 = metric(dev_probs, dev_y)
+    accepted = (not select_on_dev) or f1 > best_f1
+    if record is not None:
+        record(accepted, train_sec, dev_probs)
+    if accepted:
+        best_f1, best_state = f1, learner.snapshot()
+    else:
+        learner.restore(best_state)
+    return BatchUpdate(f1, accepted, train_sec, dev_probs, best_f1, best_state)
+
+
 def _online(learner: Learner, stream: Stream, splits: Splits, cfg: dict[str, Any], logger: RunLogger,
             select_on_dev: bool, merge_every: int | None) -> None:
     best_f1, best_state = init_version(learner, stream, splits, cfg, logger)
     epochs = int(cfg_value(cfg, "batch_epochs"))
     n_seen = len(stream.init)
+    dev_texts = splits.dev["text"].astype(str).tolist()
+    dev_y = splits.dev["label"].to_numpy(dtype=int)
     for k in range(1, len(stream.batches) + 1):
         n_seen += len(stream.batches[k - 1])
         texts, labels = rows(splits.train, batch_ids(stream, k, merge_every))
-        t0 = time.perf_counter()
-        learner.fit(texts, labels, epochs=epochs)
-        train_sec = time.perf_counter() - t0
-        dev_probs = learner.predict_proba(splits.dev["text"].astype(str).tolist())
-        f1 = dev_macro_f1(dev_probs, splits.dev["label"].to_numpy(dtype=int))
-        accepted = (not select_on_dev) or f1 > best_f1
-        # ghi bản ứng viên TRƯỚC khi restore
-        record_version(logger, learner, splits, k, n_seen, accepted, train_sec, dev_probs=dev_probs)
-        if accepted:
-            best_f1, best_state = f1, learner.snapshot()
-        else:
-            learner.restore(best_state)
+
+        def record(accepted: bool, train_sec: float, dev_probs: np.ndarray, k: int = k, n_seen: int = n_seen) -> None:
+            record_version(logger, learner, splits, k, n_seen, accepted, train_sec, dev_probs=dev_probs)
+
+        step = update_batch(learner, texts, labels, epochs, dev_texts, dev_y, best_f1, best_state,
+                            select_on_dev, record)
+        best_f1, best_state = step.best_f1, step.best_state
 
 
 @register("s1")

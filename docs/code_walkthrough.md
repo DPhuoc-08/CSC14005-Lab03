@@ -284,6 +284,20 @@ Each contract error code maps to a fixed message.
 
 **Intermediate outputs.** A `VersionInfo` row per attempt, with `served` moved only on acceptance or rollback. `rollback` accepts any accepted version and rejects the rest, as the contract says.
 
+## Real service: `app/backend.py` (Khang, #67)
+
+> Draft written by Claude for Khang to read and rewrite in his own words.
+
+**Flow.** `create_service(checkpoint)` loads the v0 checkpoint (#73) with `load_checkpoint`, the dev split of the checkpoint's dataset (ViReCAX if `meta` names none), and any saved state in `app_state/<weights hash>/`. `score` encodes new posts (#65) and queues them. `label` stores one label per post, last label wins. `maybe_update` waits for 128 pending labels, then trains one S2 batch. `versions` and `rollback` manage the served version.
+
+**Inputs and outputs.** Inputs are `Post` objects and labels from the moderator. Outputs follow the #66 contract: `ScoredPost` with three probabilities and risk = P(WARNING) + P(SEEDING), `LabelReceipt`, `UpdateResult`, `VersionInfo`. The test split is never read.
+
+**Design.** The update calls `s1_s3.update_batch`, the same function the S2 runner uses, so the app and the experiments cannot drift apart. The candidate is accepted only if dev Macro F1 is strictly higher than the served version; otherwise the served weights come back. State is a JSON file written through a temporary file and `os.replace`, plus one weight file per accepted version with its SHA-256, checked before loading (`torch.save` with `weights_only=True`; pickle only for the CPU test learner). Every operation is a transaction: on any error the old state and weights return, and `ServiceUnavailableError` is raised, so a retry is safe.
+
+**Training and inference.** Training uses the pending posts sorted by id, `batch_epochs` epochs from the checkpoint, on the CNN head only. The encoder stays frozen. Queue scores are recomputed lazily when the served version changes. A post whose text equals a dev post (same SHA-1) reuses that dev vector; this is a low demo risk and not handled. One lock serialises all calls, because Gradio runs each button in its own thread.
+
+**Outputs.** After a restart the served version, queue, labels and pending count are identical; Adam starts fresh. Regression tests show the runner is unchanged.
+
 ## Upstream evidence script (Đạt)
 
 `scripts/upstream_evidence.py` reads the original ViReCAX results at commit `223137a` and prints a Markdown report. It downloads public CSV logs and version-1 JSON records or reads them from `--checkout`, which must point to the pinned revision. It reads the local ViSoBERT cache manifest for the pooler seed and checksum.

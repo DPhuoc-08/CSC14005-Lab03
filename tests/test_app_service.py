@@ -1,17 +1,54 @@
-"""Contract test của `AppService` (issue #66). Chạy với bản giả; backend thật (#67) thêm factory của nó vào
-`FACTORIES` để chạy cùng các test này, không sửa test."""
+"""Contract test của `AppService` (issue #66). Chạy với bản giả và backend thật (#67, `FACTORIES`).
+
+Backend thật chạy với `DummyLearner` và F1 dev dựng sẵn theo `CANDIDATE_F1` (hàm `metric` của backend được thay),
+nên các số trong test chung giống bản giả; phần học thật của backend được kiểm riêng ở tests/test_app_backend.py."""
+import itertools
+
+import numpy as np
 import pytest
 
+from lab03.app import fake
 from lab03.app import service as svc
+from lab03.app.backend import ModerationBackend
 from lab03.app.fake import CANDIDATE_F1, SAMPLE_POSTS, V0_F1_DEV, FakeAppService
 from lab03.app.service import AppService, Post
+from lab03.learners.dummy import DummyLearner
 
-FACTORIES = [pytest.param(lambda threshold=svc.DEFAULT_THRESHOLD: FakeAppService(threshold), id="fake")]
+
+class ScriptedBackend(ModerationBackend):
+    """Backend thật cộng `fail_next` của bản giả để chạy cùng contract test lỗi dịch vụ."""
+
+    def __init__(self, *args, **kwargs):
+        self._fail = set()
+        super().__init__(*args, **kwargs)
+
+    def fail_next(self, operation):
+        self._fail.add(operation)
+
+    def _hook(self, operation):
+        if operation in self._fail:
+            self._fail.discard(operation)
+            raise svc.ServiceUnavailableError(f"{operation}: simulated service failure")
+
+
+def real_backend(threshold, root):
+    texts = [f"synthetic post number {i}" for i in range(24)]
+    learner = DummyLearner(3, seed=0)
+    learner.fit(texts, [i % 3 for i in range(24)], epochs=1)
+    calls = itertools.count()
+    metric = lambda probs, y: fake.CANDIDATE_F1[next(calls) % len(fake.CANDIDATE_F1)]  # noqa: E731
+    return ScriptedBackend(learner, texts, [i % 3 for i in range(24)], V0_F1_DEV, root, epochs=1,
+                           threshold=threshold, metric=metric)
+
+
+FACTORIES = [pytest.param(lambda threshold, root: FakeAppService(threshold), id="fake"),
+             pytest.param(real_backend, id="backend")]
 
 
 @pytest.fixture(params=FACTORIES)
-def make(request):
-    return request.param
+def make(request, tmp_path):
+    counter = itertools.count()
+    return lambda threshold=svc.DEFAULT_THRESHOLD: request.param(threshold, tmp_path / f"s{next(counter)}")
 
 
 def _fill(s, n, prefix="p"):
@@ -30,7 +67,7 @@ def test_protocol_labels_and_default_threshold(make):
     s = make()
     assert isinstance(s, AppService)
     assert svc.LABELS == ("CLEAN", "WARNING", "SEEDING") and s.threshold == 128 == svc.DEFAULT_THRESHOLD
-    assert getattr(s, "is_fake", False) is True  # chỉ bản giả mới có cờ này; backend thật bỏ test này
+    assert getattr(s, "is_fake", False) is isinstance(s, FakeAppService)  # chỉ bản giả mới có cờ này
 
 
 def test_score_types_order_and_risk(make):
