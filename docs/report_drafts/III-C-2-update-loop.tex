@@ -16,7 +16,7 @@ Fig.~\ref{fig:loop} follows a posting from the form to the served version, and A
 
 \textbf{Labels.} The queue lists unlabelled postings by decreasing risk. Each posting holds at most one confirmed label and the latest one counts, so a relabelled posting never adds a sample. A posting already used in an update returns to the pending set only if its label changes.
 
-\textbf{S2 update.} When 128 pending labels have accumulated, the service trains a candidate for $E$ epochs from $v^\ast$ on exactly those labels, with the update rule of Algorithm~\ref{alg:s123}. The candidate replaces $v^\ast$ only if its development Macro F1 is strictly higher; otherwise the weights of $v^\ast$ are restored. Both outcomes consume the batch and add a row to the version log. Test labels are never read.
+\textbf{S2 update.} Once at least 128 labels are pending, the service trains one candidate for $E$ epochs from $v^\ast$ on all currently pending labels, with the update rule of Algorithm~\ref{alg:s123}. The candidate replaces $v^\ast$ only if its development Macro F1 is strictly higher; otherwise the weights of $v^\ast$ are restored. Both outcomes consume the batch and add a row to the version log. Test labels are never read.
 
 \textbf{Rollback.} The operator can return to any accepted version. This manual action is recorded in the session's action log, apart from the automatic S2 decision, keeps the history, and cannot restore a rejected candidate. A failed call restores the previous state, so no label or version is lost.
 
@@ -32,7 +32,7 @@ Fig.~\ref{fig:loop} follows a posting from the form to the served version, and A
 \label{alg:app}
 \begin{algorithmic}[1]
 \REQUIRE served version $v^\ast$ with development score $F^\ast$, stored development score $F_v$ of each accepted version $v$, development set $V$, batch size $b=128$, epochs $E$
-\STATE \textbf{Score}$(x)$: $p\gets\text{\textsc{Head}}_{v^\ast}(\text{\textsc{Embed}}(\text{\textsc{Template}}(x)))$; add or update $x$ in the queue with risk $1-p_{\mathrm{CLEAN}}$
+\STATE \textbf{Score}$(x)$: $p\gets\text{\textsc{Head}}_{v^\ast}(\text{\textsc{Embed}}(\text{\textsc{Template}}(x)))$; store risk $1-p_{\mathrm{CLEAN}}$; $x$ is listed in the queue only while it has no confirmed label
 \STATE \textbf{Label}$(x,y)$: remove $x$ from the queue; if $y$ is new or changed, set $y_x\gets y$ and add $x$ to the pending set $P$
 \STATE \textbf{Update}: \textbf{if} $|P|<b$ \textbf{then return} skipped
 \STATE \quad $\theta\gets\text{\textsc{AdamTrain}}(v^\ast,\{(x,y_x):x\in P\},E)$; $F\gets\text{\textsc{MacroF1}}(\theta,V)$; $P\gets\emptyset$
