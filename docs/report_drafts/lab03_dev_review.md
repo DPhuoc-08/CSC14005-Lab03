@@ -28,8 +28,6 @@ The reproduction reuses the paper's DistilBERT-CNN model family and its S1–S3 
 
 ### A. Related research
 
-For §II-B and its BibTeX entries, see [Existing Moderation Workflows](existing_solutions.md).
-
 Research related to our study falls into three main lines, alongside the baseline architectures benchmarked in the target paper.
 
 **Online Recruitment Fraud (ORF) Datasets and Classifiers.** Vidros et al. (2016, 2017) formalized ORF detection and released EMSCAD (17,880 English postings, 4.84% fraudulent), which remains the primary public benchmark. Subsequent studies introduced localized corpora, including datasets from Bangladesh (Tabassum et al., 2021), Australia (GUMTREE; Mahbub et al., 2022), and Ghana (Dake, 2023). Most prior classifiers focus on EMSCAD using ensemble learning (Alghamdi & Alharby, 2019), Bi-LSTM (Anita et al., 2021, 98% accuracy), feature engineering (Mehboob & Malik, 2021), and hyperparameter-tuned SVM with Gradient Boosting (Rofik et al., 2024, 98.88% accuracy). In Vietnamese NLP, related domain corpora address multi-label job-title classification (Tran et al., 2021), hate-speech spans (ViHOS; Hoang et al., 2023), e-commerce complaints (UIT-ViOCD; Nguyen et al., 2021), lexical normalization (ViLexNorm; Nguyen et al., 2024), and spam reviews (ViSpamReviews; Van Dinh et al., 2022; Van Dinh & Luu, 2024), yet none target Vietnamese ORF with explanations.
