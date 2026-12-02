@@ -279,6 +279,14 @@ The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests o
 
 Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv`).
 
+**What the zip contains (#26, step 2).** `code/` is exported from the submission tag with `git archive`, leaving out `runs/`, the generated tables `reports/tables/*.csv` and every PDF inside the code tree (the `.tex` sources of the figures stay):
+
+```bash
+git archive --format=tar --prefix=code/ v1.0-submit -- . ':(exclude)runs/' ':(exclude,glob)reports/tables/*.csv' ':(exclude,glob)**/*.pdf'
+```
+
+The error-analysis counts `reports/tables/errors_*.csv` are the one exception the team agreed to keep in `code/`: they hold counts only (no posting text, no PII) and Section V-D cites them, while the zip carries no data to regenerate them. Git exclusions always win over positive pathspecs, so the exclude above must be narrowed to the other tables before export, and `scripts/check_submission.py` must be re-run on the final zip. Regenerate everything else with `lab03.eval.report` and `lab03.eval.errors`.
+
 **Where to get `runs/`.** The final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The team copy is in the Kaggle Dataset `lab03-data`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
 
 **Other inputs of `lab03.eval.report`.**
