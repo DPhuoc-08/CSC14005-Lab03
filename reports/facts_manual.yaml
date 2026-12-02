@@ -230,6 +230,25 @@ error_analysis_virecax_dev_s2_e5:
     share_seeding_warning_confusions: 0.2341
     error_rate_le512_tokens: 0.5028
     error_rate_gt512_tokens: 0.5206
+    predictions_total: 3615
+    posts_dev: 1205
+    errors_total: 1828
+    errors_clean_to_warning: 285
+    errors_clean_to_seeding: 374
+    errors_warning_to_clean: 375
+    errors_warning_to_seeding: 267
+    errors_seeding_to_clean: 366
+    errors_seeding_to_warning: 161
+    errors_abnormal_to_clean: 741
+    errors_seeding_warning_confusions: 428
+    support_true_clean: 1527
+    support_true_warning: 1182
+    support_true_seeding: 906
+    support_true_abnormal: 2088
+    predictions_le512_tokens: 3033
+    errors_le512_tokens: 1525
+    predictions_gt512_tokens: 582
+    errors_gt512_tokens: 303
   source: "ViReCAX dev, S2, E*=5, seeds 0-2 summed (3615 predictions), model served after the last batch: reports/tables/errors_cm_norm_virecax_s2_e5_dev.csv, errors_types_virecax_s2_e5_dev.csv and errors_length_virecax_s2_e5_dev.csv on branch docs/31-virecax-dev-errors at 5ec6250 (issue #31)"
 
 error_analysis_emscad_dev_s2_e5:
@@ -238,4 +257,18 @@ error_analysis_emscad_dev_s2_e5:
     rate_real_to_fake: 0.02
     error_rate_le512_tokens: 0.0703
     error_rate_gt512_tokens: 0.035
+    predictions_total: 5265
+    posts_dev: 1755
+    errors_total: 239
+    errors_real_to_fake: 100
+    errors_fake_to_real: 139
+    support_true_real: 5007
+    support_true_fake: 258
+    fake_share_dev: 0.049
+    posts_le512_tokens: 517
+    posts_gt512_tokens: 1238
+    predictions_le512_tokens: 1551
+    errors_le512_tokens: 109
+    predictions_gt512_tokens: 3714
+    errors_gt512_tokens: 130
   source: "EMSCAD dev, S2, E*=5, seeds 0-2 summed (5265 predictions), model served after the last batch: reports/tables/errors_types_emscad_s2_e5_dev.csv and errors_length_emscad_s2_e5_dev.csv at 3370f1d (PR #99, issue #31)"
