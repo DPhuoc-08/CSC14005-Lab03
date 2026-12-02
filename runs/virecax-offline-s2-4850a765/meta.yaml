@@ -1,0 +1,17 @@
+commit: 9d14cdf382f0e619afbe497c34703f8f07fddda4
+dirty: false
+libraries:
+  numpy: 2.1.3
+  pandas: 2.3.3
+  pyarrow: 23.0.1
+  pyyaml: 6.0.3
+  scikit-learn: 1.6.1
+  torch: 2.11.0+cpu
+  transformers: 5.20.2
+machine:
+  cpu_count: 4
+  cpu_model: Intel(R) Xeon(R) CPU @ 2.20GHz
+  machine: x86_64
+  processor: x86_64
+  system: Linux
+python: 3.13.18
