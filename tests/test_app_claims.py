@@ -289,3 +289,29 @@ def test_c1_time_ignores_timing_pair_with_wrong_config(lab):
     report.generate(paths, n_boot=50)
     c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv")
     assert c1.loc[0, "time_source"].startswith("original runs")
+
+
+def test_c1_s2_accepted_counts_updates_and_last_served_version(lab):
+    """Số bản S2 được nhận (bỏ v0) và bản cuối được nhận theo seed, cho §V-C (#23)."""
+    paths, labels = lab
+    _add_offline(paths, labels, "virecax")
+    _add_meta(paths, "virecax")
+    # fixture: accepted ở v chẵn, nên trong v1..v5 có v2, v4 được nhận; đổi seed 1 để chỉ v1 được nhận
+    for d in paths.runs.iterdir():
+        cfg = yaml.safe_load((d / "config.yaml").read_text(encoding="utf-8"))
+        if cfg["dataset"] == "virecax" and cfg["strategy"] == "s2" and d.name.split("-")[2] == "s1":
+            v = pd.read_csv(d / "versions.csv")
+            v["accepted"] = (v["version"] <= 1).astype(int)
+            v.to_csv(d / "versions.csv", index=False)
+    report.generate(paths, n_boot=50)
+    facts = _facts(paths)
+    acc = facts["virecax.c1_s2_accepted.dev.n_accepted"]
+    assert acc["per_seed"] == [2, 1, 2] and acc["seeds"] == [0, 1, 2]
+    assert acc["n_updates"] == [N_VERSIONS - 1] * 3
+    assert acc["mean"] == pytest.approx(5 / 3, abs=1e-4) and acc["std"] == pytest.approx(np.std([2, 1, 2]), abs=1e-4)
+    assert facts["virecax.c1_s2_accepted.dev.last_version"]["per_seed"] == [4, 1, 4]
+    assert len(acc["runs"]) == 3 and all("-s2-" in r for r in acc["runs"])
+    c1 = pd.read_csv(paths.reports / "tables" / "c1_virecax_dev.csv", dtype=str)
+    assert c1.loc[0, "s2_accepted_per_seed"] == "2/1/2" and c1.loc[0, "s2_last_accepted_per_seed"] == "4/1/4"
+    md = (paths.reports / "tables" / "c1_virecax_dev.md").read_text(encoding="utf-8")
+    assert "S2 accepted updates" in md and "1.67 ± 0.47 of 5" in md and "last v4/v1/v4" in md
