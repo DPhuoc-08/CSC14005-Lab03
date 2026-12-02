@@ -157,3 +157,42 @@ def test_real_metric_runs_on_dev_without_script(tmp_path):
     assert r.status in ("accepted", "rejected") and 0.0 <= r.f1_dev_candidate <= 1.0
     state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
     assert state["pending"] == [] and len(state["versions"]) == 2
+
+
+def test_concurrent_label_and_update_stay_consistent(tmp_path):
+    import threading
+
+    s = build(tmp_path, threshold=4, metric=constant([0.9] * 10))
+    posts = [Post(f"c{i}", f"synthetic post number {i} tuyen gap") for i in range(12)]
+    s.score(posts)
+    errors = []
+
+    def labeller(chunk):
+        try:
+            for p in chunk:
+                s.label(p.post_id, "WARNING")
+                s.maybe_update()
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=labeller, args=(posts[i::2],)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=60)
+    assert not any(t.is_alive() for t in threads) and not errors
+    used = sum(v.n_labels_used for v in s.versions())
+    pending = s.label(posts[0].post_id, "WARNING").pending
+    assert used + pending == 12 and used % 4 == 0  # mỗi nhãn được dùng đúng một lần hoặc đang chờ
+    assert sum(v.served for v in s.versions()) == 1
+
+
+def test_tensor_weights_round_trip_with_weights_only(tmp_path):
+    torch = pytest.importorskip("torch")
+    from lab03.app import backend
+
+    state = {"w": torch.arange(6, dtype=torch.float32).reshape(2, 3), "b": torch.zeros(3)}
+    data = backend._dump(state)
+    assert data[:1] == b"T"
+    back = backend._load(data)
+    assert all(torch.equal(state[k], back[k]) for k in state)

@@ -294,9 +294,9 @@ Each contract error code maps to a fixed message.
 
 **Design.** The update calls `s1_s3.update_batch`, the same function the S2 runner uses, so the app and the experiments cannot drift apart. The candidate is accepted only if dev Macro F1 is strictly higher than the served version; otherwise the served weights come back. State is a JSON file written through a temporary file and `os.replace`, plus one weight file per accepted version with its SHA-256, checked before loading (`torch.save` with `weights_only=True`; pickle only for the CPU test learner). Every operation is a transaction: on any error the old state and weights return, and `ServiceUnavailableError` is raised, so a retry is safe.
 
-**Training and inference.** Training uses the pending posts sorted by id, `batch_epochs` epochs from the checkpoint, on the CNN head only. The encoder stays frozen. Queue scores are recomputed lazily when the served version changes.
+**Training and inference.** Training uses the pending posts sorted by id, `batch_epochs` epochs from the checkpoint, on the CNN head only. The encoder stays frozen. Queue scores are recomputed lazily when the served version changes. A post whose text equals a dev post (same SHA-1) reuses that dev vector; this is a low demo risk and not handled. One lock serialises all calls, because Gradio runs each button in its own thread.
 
-**Outputs.** After a restart the served version, queue, labels and pending count are identical; Adam starts fresh. Regression tests show the runner is unchanged by the refactor.
+**Outputs.** After a restart the served version, queue, labels and pending count are identical; Adam starts fresh. Regression tests show the runner is unchanged.
 
 ## Upstream evidence script (Đạt)
 

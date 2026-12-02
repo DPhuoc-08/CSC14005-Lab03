@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import pickle
+import threading
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -94,6 +95,7 @@ class ModerationBackend:
         if len(dev_texts) != len(dev_labels) or len(dev_texts) == 0:
             raise ValueError("dev texts and labels must be non-empty and equally long")
         self.threshold = threshold
+        self._lock = threading.RLock()  # Gradio chạy mỗi nút một luồng: mọi thao tác nối tiếp nhau
         self._learner = learner
         self._dev_texts = [str(t) for t in dev_texts]
         self._dev_y = np.asarray(dev_labels, dtype=int)
@@ -177,20 +179,21 @@ class ModerationBackend:
 
         `weights=True` cho thao tác đổi trọng số của learner (cập nhật, rollback): cũng khôi phục trọng số.
         """
-        self._hook(operation)
-        backup = self._backup(weights)
-        try:
-            return body()
-        except ServiceUnavailableError:
-            self._revert(backup)
-            raise
-        except (BackendError, DuplicatePostError, InvalidLabelError, UnknownPostError, UnknownVersionError,
-                VersionNotRestorableError):
-            self._revert(backup)
-            raise
-        except Exception as exc:  # mô hình lỗi, hết bộ nhớ, đĩa đầy...
-            self._revert(backup)
-            raise ServiceUnavailableError(f"{operation}: {type(exc).__name__}: {exc}") from exc
+        with self._lock:
+            self._hook(operation)
+            backup = self._backup(weights)
+            try:
+                return body()
+            except ServiceUnavailableError:
+                self._revert(backup)
+                raise
+            except (BackendError, DuplicatePostError, InvalidLabelError, UnknownPostError, UnknownVersionError,
+                    VersionNotRestorableError):
+                self._revert(backup)
+                raise
+            except Exception as exc:  # mô hình lỗi, hết bộ nhớ, đĩa đầy...
+                self._revert(backup)
+                raise ServiceUnavailableError(f"{operation}: {type(exc).__name__}: {exc}") from exc
 
     # ---------------------------------------------------------------- tiện ích
     def _served(self) -> dict[str, Any]:
@@ -290,9 +293,10 @@ class ModerationBackend:
         return self._guard("maybe_update", body, weights=True)
 
     def versions(self) -> list[VersionInfo]:
-        self._hook("versions")
-        return [VersionInfo(v["version"], v["accepted"], v["served"], v["f1_dev"], v["train_sec"],
-                            v["n_labels_used"]) for v in self._versions]
+        with self._lock:
+            self._hook("versions")
+            return [VersionInfo(v["version"], v["accepted"], v["served"], v["f1_dev"], v["train_sec"],
+                                v["n_labels_used"]) for v in self._versions]
 
     def rollback(self, version: int) -> VersionInfo:
         def body() -> VersionInfo:
