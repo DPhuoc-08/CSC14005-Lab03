@@ -1,0 +1,3 @@
+group,n_posts,n_predictions,n_errors,error_rate
+<= 512 tokens,1011,3033,1525,0.5028
+> 512 tokens (truncated),194,582,303,0.5206
