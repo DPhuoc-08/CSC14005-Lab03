@@ -1,6 +1,8 @@
 % §V-E evidence table (L-P5, #29; checked for #23). Replaces the stub "TODO: Evidence from logs and code"
 % (label tab:evidence) in sections/05-results-discussion.tex. It goes after the §V-E text (#12) and is not
 % counted in its 500 words. Pasted into Prism §V-E on 2026-12-01 (table only, without these comments).
+% After review (2026-12-02): rows LSTM batch coupling (D14) and ViSoBERT pooler (D17) added, Split sizes reworded; not yet in Prism.
+% In Prism put \begin{table*} early (before the §V-E text): a two-column float goes to the top of the next page.
 % Sources: reports/upstream_evidence.md (scripts/upstream_evidence.py) and reports/facts_manual.yaml.
 % Code references: quocnguyenx43/ViReCAX, commit 223137a. Page numbers are PDF pages of the paper.
 % Uses only table*, tabular and \hline, so the current Prism preamble is enough.
@@ -40,8 +42,14 @@ Different input templates &
 The stream renames and reorders fields compared with initial training; the effect was not measured. &
 \texttt{system/experiments/}\newline\texttt{utils.py:31-87}; \texttt{baseline/utils.py:6-28} \\
 Split sizes &
-Log accuracies fit 1,206 dev and 2,414 test postings; the paper reports 1,205 and 2,412. &
+The log denominators are 1,206 dev and 2,414 test postings; the paper reports 1,205 and 2,412. &
 Table~7, p.~10; Task~1 evaluation logs \\
+LSTM batch coupling &
+The LSTM receives a two-dimensional $(B,768)$ tensor, so posts in one minibatch are not independent: changing post~0 changed the output for post~1 (PyTorch check on one CPU). With shape $(B,1,768)$ it did not. This concerns posts in the same minibatch only. &
+\texttt{baseline/models.py:75-82,103-113}; \texttt{reports/upstream\_evidence.md} (D14) \\
+ViSoBERT pooler &
+The checkpoint has no pooler weights, so the pooler starts random; the baseline freezes the encoder, so these weights stay fixed. Our cache fixes the pooler seed to 0. &
+\texttt{baseline/models.py:67-71,107-108}; \texttt{reports/upstream\_evidence.md} (D17) \\
 \hline
 \end{tabular}
 \end{table*}
