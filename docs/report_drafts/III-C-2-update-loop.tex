@@ -5,7 +5,7 @@
 % required, 10,000 characters per field); learners/encoder.py (#65); app/checkpoint.py (#73: v0 and batch_epochs);
 % PR #107 (#67, backend, NOT merged at 9b61fde): persistence and the shared update_batch -> marked "proposed".
 % Terms follow app.md §4 (posting, risk score, queue, confirmed label, batch, candidate, served version, dev check, rollback).
-% Reviewer: Khang (#64) - check input format, pooling, out-of-cache encoding and the dev/test boundary against §III-B.
+% Reviewer: Hiệp (#64, reassigned from Khang) - check input format, pooling, out-of-cache encoding and the dev/test boundary against §III-B.
 % Labels: sec:method-update, fig:loop, alg:app are new; alg:s123 and sec:method-model come from §III-B (Khang).
 
 \subsubsection{Update loop}
@@ -18,7 +18,7 @@ Fig.~\ref{fig:loop} follows a posting from the form to the served version, and A
 
 \textbf{S2 update.} When 128 pending labels have accumulated, the service trains a candidate for $E$ epochs from $v^\ast$ on exactly those labels, with the update rule of Algorithm~\ref{alg:s123}. The candidate replaces $v^\ast$ only if its development Macro F1 is strictly higher; otherwise the weights of $v^\ast$ are restored. Both outcomes consume the batch and add a row to the version log. Test labels are never read.
 
-\textbf{Rollback.} The operator can return to any accepted version. This manual action is logged apart from the automatic S2 decision, keeps the history, and cannot restore a rejected candidate. A failed call restores the previous state, so no label or version is lost.
+\textbf{Rollback.} The operator can return to any accepted version. This manual action is recorded in the session's action log, apart from the automatic S2 decision, keeps the history, and cannot restore a rejected candidate. A failed call restores the previous state, so no label or version is lost.
 
 \begin{figure}[!t]
 \centering
@@ -31,13 +31,13 @@ Fig.~\ref{fig:loop} follows a posting from the form to the served version, and A
 \caption{Service calls of the moderation queue}
 \label{alg:app}
 \begin{algorithmic}[1]
-\REQUIRE served version $v^\ast$ with development score $F^\ast$, development set $V$, batch size $b=128$, epochs $E$
+\REQUIRE served version $v^\ast$ with development score $F^\ast$, stored development score $F_v$ of each accepted version $v$, development set $V$, batch size $b=128$, epochs $E$
 \STATE \textbf{Score}$(x)$: $p\gets\text{\textsc{Head}}_{v^\ast}(\text{\textsc{Embed}}(\text{\textsc{Template}}(x)))$; add or update $x$ in the queue with risk $1-p_{\mathrm{CLEAN}}$
 \STATE \textbf{Label}$(x,y)$: remove $x$ from the queue; if $y$ is new or changed, set $y_x\gets y$ and add $x$ to the pending set $P$
 \STATE \textbf{Update}: \textbf{if} $|P|<b$ \textbf{then return} skipped
 \STATE \quad $\theta\gets\text{\textsc{AdamTrain}}(v^\ast,\{(x,y_x):x\in P\},E)$; $F\gets\text{\textsc{MacroF1}}(\theta,V)$; $P\gets\emptyset$
 \STATE \quad \textbf{if} $F>F^\ast$ \textbf{then} $v^\ast\gets\theta$; $F^\ast\gets F$ \textbf{else} restore $v^\ast$
 \STATE \quad log the candidate as accepted or rejected
-\STATE \textbf{Rollback}$(v)$: \textbf{if} $v$ is an accepted version \textbf{then} $v^\ast\gets v$; log as manual
+\STATE \textbf{Rollback}$(v)$: \textbf{if} $v$ is an accepted version \textbf{then} $v^\ast\gets v$; $F^\ast\gets F_v$; log as manual
 \end{algorithmic}
 \end{algorithm}
