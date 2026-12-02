@@ -10,7 +10,8 @@ E* chọn từ DEV (trung bình F1 mô hình phục vụ sau lô cuối qua S1, 
 
 Đầu ra: reports/tables/c1_<ds>_<split>.{csv,md}, c2_<ds>_<split>.{csv,md}, reports/figures/c2_<ds>_<split>.png.
 Khóa facts: `<ds>.c1_time.<split>.{train_sec_offline,train_sec_s2_update,speedup}`,
-`<ds>.c1_s2_vs_offline.<split>.diff_macro_f1`, `<ds>.c2_top<k>.<split>.{recall_risk,recall_arrival,diff_recall}`.
+`<ds>.c1_s2_vs_offline.<split>.diff_macro_f1`, `<ds>.c1_s2_accepted.<split>.{n_accepted,last_version}`,
+`<ds>.c2_top<k>.<split>.{recall_risk,recall_arrival,diff_recall}`.
 """
 from __future__ import annotations
 
@@ -152,6 +153,27 @@ def _seed_probs(plots: dict, name: str) -> dict[int, np.ndarray]:
     return {s["seed"]: s["final_probs"] for s in plots[name]}
 
 
+def s2_acceptance(runs) -> tuple[dict, dict]:
+    """(số bản S2 được nhận, bản cuối được nhận) theo seed, từ cột `accepted` của `versions.csv` (#23, R3.5).
+
+    Chỉ đếm các lần cập nhật (version > 0); v0 là mô hình khởi tạo, luôn được nhận nên không tính.
+    Bản cuối được nhận là mô hình phục vụ sau lô cuối (`metrics.serving_versions`), 0 nếu không bản nào qua cổng.
+    S2 chọn bản bằng dev, nên hai khóa này giống nhau ở dev và test.
+    """
+    runs = sorted(runs, key=lambda r: r.seed)
+    counts, n_updates, last = [], [], []
+    for r in runs:
+        v = r.versions.sort_values("version")
+        updates = v[v["version"] > 0]
+        counts.append(int(updates["accepted"].astype(int).sum()))
+        n_updates.append(len(updates))
+        last.append(int(metrics.serving_versions(v, "s2")[-1]))
+    seeds, ids = [r.seed for r in runs], [r.id for r in runs]
+    accepted = {"mean": round(float(np.mean(counts)), 4), "std": round(float(np.std(counts, ddof=0)), 4),
+                "per_seed": counts, "n_updates": n_updates, "seeds": seeds, "runs": ids}
+    return accepted, {"per_seed": last, "seeds": seeds, "runs": ids}
+
+
 def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict, plots: dict,
             e_star: int | None, n_boot: int = 10_000) -> tuple[dict, dict | None]:
     """Trả (facts, bảng để ghi). Không có S2 ở E* hoặc offline 100% thì không có C1, C2 cho dataset này."""
@@ -193,6 +215,11 @@ def compute(dataset: str, split: str, y: np.ndarray, by_name: dict, table: dict,
             "runs_b": [r.id for r in by_name[off] if r.seed in seeds]}
         out["c1_seeds"] = seeds
 
+    # C1: số bản S2 được nhận, để giải thích bằng số vì sao S2 thấp hơn offline 100% (#23)
+    accepted, last = s2_acceptance(by_name[s2])
+    facts[f"{dataset}.c1_s2_accepted.{split}.n_accepted"] = accepted
+    facts[f"{dataset}.c1_s2_accepted.{split}.last_version"] = last
+
     # C2: triage trên mô hình phục vụ sau lô cuối của S2 ở E*
     abnormal = triage.abnormal_mask(y, dataset)
     seeds2 = sorted(pa)
@@ -224,6 +251,8 @@ def write(reports: Path, facts: dict, out: dict | None) -> None:
 
     off, upd, spd = f(f"c1_time.{split}.train_sec_offline"), f(f"c1_time.{split}.train_sec_s2_update"), f(f"c1_time.{split}.speedup")
     diff = f(f"c1_s2_vs_offline.{split}.diff_macro_f1")
+    acc, last = f(f"c1_s2_accepted.{split}.n_accepted"), f(f"c1_s2_accepted.{split}.last_version")
+    slash = lambda xs: "/".join(str(x) for x in xs)  # noqa: E731
     rec = {"dataset": ds, "split": split, "E_star": out["e_star"], "s2_config": out["s2"], "offline_config": out["offline"],
            "device": out["device"], "time_status": out["time_status"], "time_source": out["time_source"],
            "train_sec_offline_mean": off["mean"], "train_sec_offline_std": off["std"],
@@ -231,14 +260,20 @@ def write(reports: Path, facts: dict, out: dict | None) -> None:
            "speedup": None if spd is None else spd["mean"],
            "diff_macro_f1": None if diff is None else diff["mean"],
            "ci_low": None if diff is None else diff["ci_low"], "ci_high": None if diff is None else diff["ci_high"],
-           "B": None if diff is None else diff["B"]}
+           "B": None if diff is None else diff["B"],
+           "s2_accepted_mean": acc["mean"], "s2_accepted_std": acc["std"], "s2_accepted_per_seed": slash(acc["per_seed"]),
+           "s2_n_updates_per_seed": slash(acc["n_updates"]), "s2_last_accepted_per_seed": slash(last["per_seed"]),
+           "seeds": slash(acc["seeds"])}
     pd.DataFrame([rec]).to_csv(tables / f"c1_{ds}_{split}.csv", index=False)
+    n_upd = slash(sorted(set(acc["n_updates"])))
+    accepted_cell = (f"{_cell(acc, 2)} of {n_upd} (seeds {', '.join(map(str, acc['seeds']))}: {slash(acc['per_seed'])}; "
+                     f"last v{'/v'.join(map(str, last['per_seed']))})")
     head = ["Dataset", "Split", "E*", "Device", "Time source", "Time comparison", "Offline 100% train_sec", "S2 train_sec/update", "Speed-up",
-            "Macro F1 diff (S2 − offline)", "95% CI"]
+            "Macro F1 diff (S2 − offline)", "95% CI", "S2 accepted updates"]
     row = [ds, split, str(out["e_star"]), out["device"], out["time_source"], out["time_status"], _cell(off), _cell(upd),
            "–" if spd is None else f"{spd['mean']:.2f}×",
            "–" if diff is None else f"{diff['mean']:.4f}",
-           "–" if diff is None else f"[{diff['ci_low']:.4f}, {diff['ci_high']:.4f}]"]
+           "–" if diff is None else f"[{diff['ci_low']:.4f}, {diff['ci_high']:.4f}]", accepted_cell]
     (tables / f"c1_{ds}_{split}.md").write_text(
         "| " + " | ".join(head) + " |\n|" + "---|" * len(head) + "\n| " + " | ".join(row) + " |\n", encoding="utf-8")
 
