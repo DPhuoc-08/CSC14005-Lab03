@@ -1,0 +1,55 @@
+% §V-E evidence table (L-P5, #29; checked for #23). Replaces the stub "TODO: Evidence from logs and code"
+% (label tab:evidence) in sections/05-results-discussion.tex. It goes after the §V-E text (#12) and is not
+% counted in its 500 words. Pasted into Prism §V-E on 2026-12-01 (table only, without these comments).
+% After review (2026-12-02): rows LSTM batch coupling (D14) and ViSoBERT pooler (D17) added, Split sizes reworded; not yet in Prism.
+% In Prism put \begin{table*} early (before the §V-E text): a two-column float goes to the top of the next page.
+% Sources: reports/upstream_evidence.md (scripts/upstream_evidence.py) and reports/facts_manual.yaml.
+% Code references: quocnguyenx43/ViReCAX, commit 223137a. Page numbers are PDF pages of the paper.
+% Uses only table*, tabular and \hline, so the current Prism preamble is enough.
+
+\begin{table*}[!t]
+\centering
+\caption{Evidence from the original paper, code and logs (code and logs at commit \texttt{223137a}). F1 values are percentages from the paper or its logs, not our results.}
+\label{tab:evidence}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{p{0.20\textwidth}p{0.43\textwidth}p{0.31\textwidth}}
+\hline
+Observation & What we found & Source \\
+\hline
+Epoch setting highlighted by test score &
+Logged S2 test versions are the best versions on dev; the text singles out S3 with one epoch (52.62). &
+p.~19; Table~16, p.~20; \texttt{strat1} dev and test logs \\
+Logs against Table~16 &
+Task~1 test F1, S1 and S2 at 1/5 epochs: logs 44.67 / 46.58 / 50.67 / 49.98, paper 44.67 / 46.57 / 50.67 / 49.97; consistent with truncation. &
+Table~16, p.~20; \texttt{strat0} and \texttt{strat1} Task~1 test logs \\
+S3 Task~1 &
+The repository has no log for 52.62 and 50.11. &
+\texttt{system/experiments/}\newline\texttt{results/1/strat2/} \\
+One run, no interval &
+No seed count or variance is reported; at one epoch S3 and S2 differ by 1.95 points. &
+Table~16, p.~20 \\
+Two offline rows &
+Accuracy, precision and recall are identical (56.14 / 58.98 / 53.90), F1 is not (56.32 and 53.64). &
+Table~12, p.~18; Table~16, p.~20 \\
+Table~17 repeats Task~1 &
+Logged Task~2 test F1 at 1/5 epochs: S1 27.92 / 28.41, S2 28.54 / 26.52, S3 37.57 / 30.68; paper offline row 38.55. &
+Table~17, p.~20; Task~2 test logs of \texttt{strat0}--\texttt{strat2} \\
+Task~2 scored on one batch &
+Only the final shuffled batch counts: 22 dev and 14 test postings. &
+\texttt{system/processor/}\newline\texttt{model\_2n.py:378-396, 665-710} \\
+Different input templates &
+The stream renames and reorders fields compared with initial training; the effect was not measured. &
+\texttt{system/experiments/}\newline\texttt{utils.py:31-87}; \texttt{baseline/utils.py:6-28} \\
+Split sizes &
+The log denominators are 1,206 dev and 2,414 test postings; the paper reports 1,205 and 2,412. &
+Table~7, p.~10; Task~1 evaluation logs \\
+LSTM batch coupling &
+The LSTM receives a two-dimensional $(B,768)$ tensor, so posts in one minibatch are not independent: changing post~0 changed the output for post~1 (PyTorch check on one CPU). With shape $(B,1,768)$ it did not. This concerns posts in the same minibatch only. &
+\texttt{baseline/models.py:75-82,103-113}; \texttt{reports/upstream\_evidence.md} (D14) \\
+ViSoBERT pooler &
+The checkpoint has no pooler weights, so the pooler starts random; the baseline freezes the encoder, so these weights stay fixed. Our cache fixes the pooler seed to 0. &
+\texttt{baseline/models.py:67-71,107-108}; \texttt{reports/upstream\_evidence.md} (D17) \\
+\hline
+\end{tabular}
+\end{table*}

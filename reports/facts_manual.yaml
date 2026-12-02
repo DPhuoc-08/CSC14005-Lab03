@@ -184,11 +184,15 @@ upstream_distilbert_cnn_s1_v1_dev_f1:
 
 upstream_accuracy_denominators:
   value: {task1_dev: 1206, task1_test: 2414, task2_dev: 88, task2_test: 56}
-  source: "Derived from the acc columns of the pinned evaluation logs using scripts/upstream_evidence.py"
+  source: "ViReCAX @223137a, derived from the acc columns of the pinned evaluation logs using scripts/upstream_evidence.py; reports/upstream_evidence.md (pooled minimum denominators)"
 
 upstream_acsa_last_batch_posts:
   value: 14
   source: "ViReCAX @223137a, system/processor/model_2n.py:665-710, pooled Task 2 test denominator 56 over 4 aspects"
+
+upstream_acsa_last_batch_dev_posts:
+  value: 22
+  source: "ViReCAX @223137a, system/processor/model_2n.py:378-396,665-710; reports/upstream_evidence.md D13: with batches of 32, pooled Task 2 dev denominator 88 over 4 aspects = 22 postings"
 
 paper_table16_s3_s2_e1_gap_pct:
   value: 1.95
