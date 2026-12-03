@@ -1,0 +1,91 @@
+% Lab03 development draft. Insert each block in the matching IEEE section.
+% Merge the cited entries from prism_references_draft.bib into references.bib.
+% Sources and verification trail: lab03_dev_review.md and PR #99 (EMSCAD dev).
+
+% I-B
+\subsection{Target paper}
+We select \emph{Abnormal job postings detection with explanation on Vietnamese job hunter platforms} by Vuong-Quoc Huynh Nguyen, Bao-Khanh Phuoc Truong, Anh Hoang Tran, Duong Tien Pham, Son T. Luu, and Trong-Hop Do~\cite{nguyen2026virecax}, published in \emph{Neural Computing and Applications} (Springer, Vol. 38, Article 445, 2026; DOI: \texttt{10.1007/s00521-026-12153-5}). In the 2025 SCImago Journal \& Country Rank, the journal is Q1 in Artificial Intelligence (99 of 549) and Software (79 of 527). It has an SJR of 1.067 and an H-index of 166 (checked 26 November 2026).
+
+We chose this paper for three reasons. First, it introduces ViReCAX, a Vietnamese abnormal job-posting corpus (12,054 postings) combining three-class fraud/seeding detection, aspect-level verification, and natural-language explanations. Second, it evaluates three batch online-learning strategies (S1--S3) and releases reference code (\texttt{quocnguyenx43/ViReCAX}), enabling controlled reproduction under frozen encoder embeddings. Third, the results motivate testing how development-set model selection behaves across updates and datasets before using S2 in a proposed moderation queue.
+
+% II-A
+\subsection{Related research}
+Research related to our study falls into three main lines, alongside the baseline architectures benchmarked in the target paper.
+
+\textbf{Online Recruitment Fraud (ORF) Datasets and Classifiers.} Vidros et al.~\cite{vidros2016orf,vidros2017emscad} formalized ORF detection and released EMSCAD (17,880 English postings, 4.84\% fraudulent), which remains the primary public benchmark. Subsequent studies introduced localized corpora, including datasets from Bangladesh~\cite{tabassum2021bangladesh}, Australia (GUMTREE)~\cite{mahbub2022gumtree}, and Ghana~\cite{dake2023ghana}. Most prior classifiers focus on EMSCAD using ensemble learning~\cite{alghamdi2019orf}, Bi-LSTM~\cite{anita2021fakejob} (98\% accuracy), feature engineering~\cite{mehboob2021smart}, and hyperparameter-tuned SVM with Gradient Boosting~\cite{rofik2024svm} (98.88\% accuracy). In Vietnamese NLP, related domain corpora address multi-label job-title classification~\cite{tran2021jobtitle}, hate-speech spans (ViHOS)~\cite{hoang2023vihos}, e-commerce complaints (UIT-ViOCD)~\cite{nguyen2021viocd}, lexical normalization (ViLexNorm)~\cite{nguyen2024vilexnorm}, and spam reviews (ViSpamReviews)~\cite{vandinh2022vispam,vandinh2024vispamv2}, yet none target Vietnamese ORF with explanations.
+
+\textbf{Aspect-Level Verification and Explainable NLP.} Aspect-Based Sentiment Analysis (ABSA/ACSA; SemEval-2016 Task 5)~\cite{pontiki2016semeval} and Vietnamese ABSA (UIT-ViSD4SA)~\cite{thanh2021visd4sa} evaluate sentiment per predefined category. For model interpretability, post-hoc attribution methods such as LIME~\cite{ribeiro2016lime} and SHAP~\cite{lundberg2017shap} estimate local feature importance, whereas rationale-based supervision~\cite{zaidan2007rationales} embeds human-understandable evidence directly into training annotations.
+
+\textbf{Online and Continual Learning.} Under streaming data and concept drift~\cite{gama2014drift}, incremental learning updates models sequentially without full retraining~\cite{vakili2021incremental}. Updates may improve adaptation while degrading performance on earlier examples. This trade-off motivates comparing the paper's immediate promotion and development-set selection strategies on each benchmark.
+
+\textbf{Paper Comparison Models.} For Task 1 and Task 2 classification (Table~12 of~\cite{nguyen2026virecax}), the paper benchmarks six pretrained transformers: monolingual Vietnamese encoders PhoBERT~\cite{nguyen2020phobert}, ViSoBERT~\cite{nguyen2023visobert}, and CafeBERT~\cite{do2024vlue}, alongside multilingual encoders mBERT~\cite{devlin2019bert}, XLM-R~\cite{conneau2020xlmr}, and DistilBERT~\cite{sanh2019distilbert}; PhoBERT, CafeBERT, mBERT, and XLM-R are evaluated only in their base form (fully connected head), whereas ViSoBERT and DistilBERT are additionally evaluated with LSTM and CNN classifier heads. For Task 3 explanation generation, it evaluates ViT5~\cite{phan2022vit5} and BARTpho~\cite{tran2021bartpho}.
+
+% II-B
+\subsection{Existing moderation workflows}
+\textbf{ViReCAX reference system.} The released system collects individual postings through a browser extension and displays predictions that users can correct~\cite{nguyen2026virecaxsystem}. Its deployment instructions call for Kafka with ZooKeeper, Spark and MongoDB. They also describe creating message topics, initializing database collections and model-version records, and launching the client and prediction processes. The training process reads the training collection by default; operators can configure it to use reported feedback instead. These setup steps motivate the proposed local application for a small moderation team, where the review queue and model state are kept locally. C3 compares documented setup requirements and reports runtime measurements for the local application once it can be run. C1 separately compares a single S2 update with offline retraining on the same benchmark and device.
+
+\textbf{LinkedIn job reporting.} LinkedIn documents a workflow in which a member opens a specific posting, selects a reason for reporting it, and submits it for review~\cite{linkedinreportingjobs}. LinkedIn's teams can then review, correct or remove the posting. A member must first encounter the posting to use this reporting route. The proposed moderation queue instead gives the reviewer a ranked list of incoming postings and collects confirmed labels for later S2 updates. C2 compares risk ranking with split-row order under the same review budget. Row order simulates arrival and does not establish posting time. The experiment cannot establish LinkedIn's internal triage order or compare the performance of the two platforms.
+
+% III-A
+\subsection{Paper's method}
+Nguyen et al.~\cite{nguyen2026virecax} formulate abnormal Vietnamese job-posting detection as a three-task pipeline over structured attributes serialized into \texttt{[CLS] \textless{}caption\_1\textgreater{}: \textless{}value\_1\textgreater{} [SEP] ...} sequences. \textbf{Task 1} classifies each posting into \texttt{CLEAN}, \texttt{WARNING}, or \texttt{SEEDING}; \textbf{Task 2} assigns a verification level (\texttt{POSITIVE}, \texttt{NEGATIVE}, \texttt{NEUTRAL}, or \texttt{NOT-MENTIONED}) to four attribute groups (\texttt{TITLE}, \texttt{DESC}, \texttt{COMPANY}, \texttt{OTHER}); and \textbf{Task 3} generates a template-grounded Vietnamese explanation conditioned on the input posting and predicted Task 1/Task 2 labels. For classification baselines, the authors fine-tune BERTology encoders topped with fully connected, LSTM, or CNN heads (using one shared encoder across the four heads of Task 2) trained with Adam and cross-entropy loss; for explanation generation, they fine-tune ViT5 and BARTpho sequence-to-sequence models.
+
+To simulate production deployment, the authors split the training set into 20\% offline initialization and 80\% streaming batches (128 postings per batch) and compare three incremental update strategies: \textbf{S1} updates on each incoming batch and immediately deploys the new weights; \textbf{S2} evaluates each updated model on the development set and promotes it only if dev performance improves over the best checkpoint; and \textbf{S3} updates on individual incoming batches except at every $M$-th batch (for a predefined factor $M$, illustrated as $M=4$ in the paper and set in upstream \texttt{system/config.yaml:46}), where it trains on the merged window of all $M$ batches in place of updating on the $M$-th batch alone.
+
+\textbf{Difference from prior work.} Unlike earlier ORF studies (e.g., on EMSCAD) that rely on static offline binary classification without structured rationales, and unlike post-hoc feature attribution (LIME/SHAP), ViReCAX integrates ACSA-style multi-aspect verification with explicit natural-language explanations and evaluates batch online-learning adaptation (S1--S3) under continuous data arrival.
+
+% IV-C
+\subsection{EMSCAD}
+To evaluate our online-learning pipeline beyond ViReCAX, we adopt the Employment Scam Aegean Dataset (EMSCAD)~\cite{vidros2017emscad}, obtained from the public Kaggle release~\cite{emscadkaggle} under CC0. EMSCAD contains 17,880 English job postings (866 fraudulent, 4.84\%).
+
+We format all 16 feature fields (\texttt{title}, \texttt{location}, \texttt{department}, \texttt{salary\_range}, \texttt{company\_profile}, \texttt{description}, \texttt{requirements}, \texttt{benefits}, \texttt{employment\_type}, \texttt{required\_experience}, \texttt{required\_education}, \texttt{industry}, \texttt{function}, \texttt{telecommuting}, \texttt{has\_company\_logo}, \texttt{has\_questions}) into \texttt{[CLS] \textless{}field\textgreater{}: \textless{}value\textgreater{} [SEP]} strings with lowercase space-separated captions and apply the identical ViReCAX normalization function (\texttt{preprocess\_value}), preserving pre-masked \texttt{\#URL\_\ldots{}\#}, \texttt{\#EMAIL\_\ldots{}\#}, and \texttt{\#PHONE\_\ldots{}\#} placeholders. Exact-text deduplication removes 330 redundant rows across 281 same-label groups (0 conflicting-label groups), yielding 17,550 postings (856 \texttt{FAKE}, 4.88\%).
+
+Using stratified splitting (\texttt{seed=0}), we partition the deduplicated corpus 70/10/20 into \texttt{train\_full} (12,285), \texttt{dev} (1,755), and \texttt{test} (3,510). To match ViReCAX's exact stream length (1,687 initialization postings and 52 streaming batches of 128 postings, dropping 94 remainder rows), we stratified-subsample \texttt{train} to 8,437 postings (\texttt{seed=0}, 4.87\% \texttt{FAKE}). For binary classification (\texttt{REAL=0}, \texttt{FAKE=1}), we adapt the classifier head from 3 classes to 2 classes (\texttt{C=2}) while using the same frozen encoder architecture and hyperparameters.
+
+\begin{table}[!t]
+\centering
+\caption{EMSCAD split sizes and class balance.}
+\label{tab:emscad-splits}
+\small
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrr}
+\hline
+Split & Rows & FAKE Count & FAKE (\%) \\
+\hline
+Raw CSV & 17,880 & 866 & 4.84 \\
+Deduplicated (\texttt{-330}) & 17,550 & 856 & 4.88 \\
+Train (subsampled) & 8,437 & 411 & 4.87 \\
+Dev (10\%) & 1,755 & 86 & 4.90 \\
+Test (locked) & 3,510 & 171 & 4.87 \\
+\hline
+\end{tabular}
+\end{table}
+
+% V-B
+\subsection{EMSCAD results}
+Table~\ref{tab:emscad-dev} reports the final served DistilBERT--CNN model on EMSCAD dev. Values are percentages, shown as mean \(\pm\) population standard deviation across seeds 0, 1 and 2. Offline 100\% trains on all retained examples from initialization and the stream.
+
+\begin{table}[!t]
+\centering
+\caption{EMSCAD baseline performance on the development split. Values are mean and population standard deviation across three seeds.}
+\label{tab:emscad-dev}
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrr}
+\hline
+Method & Macro F1 (\%) & FAKE F1 (\%) & PR-AUC (\%) \\
+\hline
+Offline (100\% train) & $77.31\mathord{\pm}4.68$ & $56.33\mathord{\pm}9.26$ & $69.29\mathord{\pm}4.41$ \\
+S1 ($E=1$) & $60.41\mathord{\pm}8.49$ & $23.13\mathord{\pm}16.86$ & $51.25\mathord{\pm}3.79$ \\
+S1 ($E=5$) & $64.52\mathord{\pm}7.41$ & $31.48\mathord{\pm}14.90$ & $44.71\mathord{\pm}3.70$ \\
+S2 ($E=1$) & $65.82\mathord{\pm}12.07$ & $34.11\mathord{\pm}24.12$ & $47.06\mathord{\pm}6.92$ \\
+S2 ($E=5$) & $73.77\mathord{\pm}1.94$ & $49.92\mathord{\pm}3.68$ & $49.61\mathord{\pm}4.88$ \\
+S3 ($E=1$) & $69.11\mathord{\pm}5.84$ & $40.64\mathord{\pm}11.23$ & $43.64\mathord{\pm}10.22$ \\
+S3 ($E=5$) & $74.11\mathord{\pm}0.74$ & $50.80\mathord{\pm}1.30$ & $53.44\mathord{\pm}0.37$ \\
+\hline
+\end{tabular}
+\end{table}
+
+Offline 100\% had the highest mean dev Macro F1, FAKE F1 and PR-AUC. Among the online strategies, S3 at $E=5$ had the highest mean dev Macro F1. S1 and S2 at $E=1$ each predicted every dev example as REAL for seed 1. Those runs had zero FAKE F1. The prespecified selection rule picked $E^*=5$ across S1--S3 on dev.
+
+EMSCAD and ViReCAX scores are not directly comparable because the datasets differ in language (English and Vietnamese), label cardinality (binary and three-class), and class balance (FAKE is rare on EMSCAD). We assess transfer qualitatively through strategy rankings and trends. The headline test scores are reserved for the authorized GL3 evaluation.
