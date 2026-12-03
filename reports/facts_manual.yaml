@@ -303,3 +303,62 @@ app_e2e_accepted_virecax_kaggle:
 local_python_version:
   value: 3.12
   source: "README.md, Data section, ViReCAX original splits: 'Run from the repository root with Python 3.12' and 'uv venv --python 3.12'; a setup requirement quoted in section IV-B, not an experiment result (the Setup block uses the same command)"
+
+error_analysis_virecax_test_s2_e5:
+  value:
+    recall_clean: 0.601
+    recall_warning: 0.4461
+    recall_seeding: 0.3935
+    rate_clean_to_warning: 0.1805
+    rate_clean_to_seeding: 0.2185
+    rate_warning_to_clean: 0.3143
+    rate_warning_to_seeding: 0.2395
+    rate_seeding_to_clean: 0.4487
+    rate_seeding_to_warning: 0.1577
+    share_abnormal_to_clean: 0.4272
+    rate_abnormal_to_clean: 0.3723
+    share_seeding_warning_confusions: 0.2344
+    error_rate_le512_tokens: 0.4969
+    error_rate_gt512_tokens: 0.5226
+    predictions_le512_tokens: 6063
+    errors_le512_tokens: 3013
+    predictions_gt512_tokens: 1173
+    errors_gt512_tokens: 613
+    predictions_total: 7236
+    posts_test: 2412
+    errors_total: 3626
+    errors_clean_to_warning: 555
+    errors_clean_to_seeding: 672
+    errors_warning_to_clean: 744
+    errors_warning_to_seeding: 567
+    errors_seeding_to_clean: 805
+    errors_seeding_to_warning: 283
+    errors_abnormal_to_clean: 1549
+    errors_seeding_warning_confusions: 850
+    support_true_clean: 3075
+    support_true_warning: 2367
+    support_true_seeding: 1794
+    support_true_abnormal: 4161
+  source: "ViReCAX test, S2, E*=5, seeds 0-2 summed (7236 predictions), model served after the last batch: reports/tables/errors_cm_virecax_s2_e5_test.csv, errors_cm_norm_virecax_s2_e5_test.csv, errors_types_virecax_s2_e5_test.csv and errors_length_virecax_s2_e5_test.csv on main (PR #129, issue #31); figure reports/figures/errors_cm_virecax_s2_e5_test.png"
+
+error_analysis_emscad_test_s2_e5:
+  value:
+    rate_fake_to_real: 0.4951
+    rate_real_to_fake: 0.0216
+    error_rate_le512_tokens: 0.0726
+    error_rate_gt512_tokens: 0.0322
+    posts_le512_tokens: 1079
+    posts_gt512_tokens: 2431
+    predictions_le512_tokens: 3237
+    errors_le512_tokens: 235
+    predictions_gt512_tokens: 7293
+    errors_gt512_tokens: 235
+    predictions_total: 10530
+    posts_test: 3510
+    errors_total: 470
+    errors_real_to_fake: 216
+    errors_fake_to_real: 254
+    support_true_real: 10017
+    support_true_fake: 513
+    fake_share_test: 0.0487
+  source: "EMSCAD test, S2, E*=5, seeds 0-2 summed (10530 predictions), model served after the last batch: reports/tables/errors_cm_emscad_s2_e5_test.csv, errors_types_emscad_s2_e5_test.csv and errors_length_emscad_s2_e5_test.csv on main (PR #129, issue #31); figure reports/figures/errors_cm_emscad_s2_e5_test.png"
