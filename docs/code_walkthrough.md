@@ -227,7 +227,7 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 **Checks.**
 1. `zip_name`: matches `^\[Group\d{2}\]\.zip$`, and the digits equal `--group-id`.
 2. `zip_layout`: `code/README.md`, something under `code/src/`, exactly one PDF whose SHA-256 matches `--pdf`, and exactly one link file (a text file at the zip root with an `http(s)` URL; our reading of the brief).
-3. `forbidden_files`: no `*.parquet`, `*.pt`, `*.bin`, `*.safetensors`, no path component `cache`, `checkpoints`, `app_state` or `examples_local`, and no `*.csv` except `reports/registry.csv`.
+3. `forbidden_files`: no `*.parquet`, `*.pt`, `*.bin`, `*.safetensors`, no path component `cache`, `checkpoints`, `app_state` or `examples_local`, and no `*.csv` except `reports/registry.csv` and `reports/tables/errors_*.csv`.
 4. `video_duration`: `ffprobe` duration at most 1800 s. Without `ffprobe` or `--video` it is `UNVERIFIED`; a missing file is `FAIL`.
 5. `pdf_headings`: each of the 8 headings must start a line of the `pypdf` text, case-insensitively, optionally after a numeral such as `II.`. `Proposed` also matches `Proposed Method`.
 6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by a name that starts with a letter (empty, `<XXX>`, `[SEP]`, `***`, punctuation, masked phones such as `09XXXXXX08`, `XXX` and synthetic `value-N` pass), over the PDF and every text file in the zip (up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
