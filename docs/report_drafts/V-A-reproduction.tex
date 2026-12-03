@@ -1,0 +1,42 @@
+% §V-A Reproduction of Table 16 (issue #18, L-E2; #23). <= 400 words, Table, Fig. F1 curve. DEV numbers (draft of 06/12).
+% Test numbers replace the dev column after the unlock (#16); keep the caption word "dev" until then.
+% Sources: runs/virecax-s{1,2,3}-s{0,1,2}-* (18 runs, PR #76), recomputed from versions.csv (population std, ddof=0, as eval/report.py);
+% paper values: reports/paper_table16.yaml (Nguyen et al. 2026, Table 16, p. 20, Task 1, DistilBERT-CNN, test F1).
+% Codes D/K: docs/report_drafts/lab03_dev_review.md (D18, K2, K3, K5, K10) and issue #7. Figure: docs/report_drafts/v_a_f1_curve.py -> v_a_f1_curve.pdf (upload to Prism).
+% Labels new: sec:repro, tab:repro, fig:f1curve.
+
+\subsection{Reproduction on ViReCAX}
+\label{sec:repro}
+We rerun the six DistilBERT-CNN configurations of Table~16 of the original paper (S1--S3, $E\in\{1,5\}$) on the same task, with seeds 0, 1 and 2. Table~\ref{tab:repro} puts each paper value beside ours. The two are \emph{not directly comparable}: the paper reports test Macro F1 on its own split, whereas we report development Macro F1 on our split and implementation, and the test numbers follow after the unlock.
+
+\begin{table}[!t]
+\caption{Macro F1 (\%) of the model served after the last batch. Paper: test, Table~16. Ours: \textbf{dev}, mean $\pm$ population std over three seeds.}
+\label{tab:repro}
+\centering
+\begin{tabular}{lcc}
+\hline
+Configuration & Paper (test) & Ours (dev) \\
+\hline
+Offline 20\% ($v_0$) & 53.64 & 42.62 $\pm$ 5.97 \\
+S1, $E=1$ & 44.67 & 40.07 $\pm$ 7.29 \\
+S1, $E=5$ & 46.57 & 46.27 $\pm$ 5.86 \\
+S2, $E=1$ & 50.67 & 46.10 $\pm$ 4.52 \\
+S2, $E=5$ & 49.97 & 48.10 $\pm$ 3.58 \\
+S3, $E=1$ & 52.62 & 47.97 $\pm$ 3.37 \\
+S3, $E=5$ & 50.11 & 48.59 $\pm$ 2.97 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{v_a_f1_curve.pdf}
+\caption{Dev Macro F1 of the served version along the stream (mean over three seeds). S2 and S3 change only when a candidate raises dev F1, so their curves cannot fall.}
+\label{fig:f1curve}
+\end{figure}
+
+\textbf{What reproduces.} Within each epoch setting the order S1 $<$ S2 $<$ S3 holds, and S1 with $E=1$ ends below the initial model $v_0$: after the first batches its dev F1 drops to 33.8\% (Fig.~\ref{fig:f1curve}). Updating on every batch is unstable, while accepting only improvements is not. S2 accepts two to five of 52 candidates per run, S3 three to eight.
+
+\textbf{What does not.} Our values are lower than the paper's, and the model is already weaker before the first batch: $v_0$ has 42.62\% dev against 53.64\% test in the paper. The gap therefore starts at initialisation and cannot be blamed on the update rules alone. Possible causes are the split and the 20\% subsample (their effect is not isolated), the frozen cached encoder without its training-time dropout (K3), and the field template (K2, K5). Our $E=5$ is at least as good as $E=1$ for every strategy, whereas the paper has S2 and S3 better at $E=1$; the standard deviations (3--7 points) are larger than these differences, so we draw no ranking. The paper's S2 and S3 also keep a rejected candidate in memory (D18), while we restore the best weights (K10), which can change the trajectory after a rejection.
+
+\textbf{Caveat.} The S2 and S3 curves select on the same dev set that they are scored on, so their dev F1 is optimistic; only the test numbers can support a claim. By the registered rule on dev, $E^\ast=5$.
