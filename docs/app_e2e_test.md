@@ -44,7 +44,7 @@ Rerunning the preload on the same state changes nothing (same labels give `uncha
 | 6 | **not run**: there is no older accepted version on the real model |
 | 7 | pass: after reopening in a new process, versions and queue ids (51) match the saved state; rescoring differs by at most 2.3e-07 |
 
-The accepted branch and rollback to an older accepted version still have no evidence on the real model.
+At the time of this run the accepted branch and rollback to an older accepted version had no evidence on the real model; the run of `L-O5-accepted` below covers both.
 
 **Reference v0 checkpoint (#69, 2026-12-03):** use Khang's v0 (Kaggle Dataset `lab03-ckpt-v0`, weights SHA-256 `10161c3a333cf4b9...`, dev Macro F1 0.4708); a v0 rebuilt elsewhere can have a different dev Macro F1. On one Kaggle CPU (Xeon 2.20GHz, commit `d3b5781`, seed 0, same cache), torch 2.11.0 and 2.15.0 built identical weights at 2 threads (0.4708) and at 4 threads (0.4359), while changing the thread count changed the result (1 thread, torch 2.15.0: 0.4498); see registry rows `L-O2b-torch69` and `L-O2b-threads69` (private kernel `trndykhng/lab03-torch-69`, versions 2 and 3). The rebuild that gave 0.4067 (torch 2.15.0, i5-14400F, 4 threads) was not reproduced, so the cause of that exact value is not established.
 
@@ -60,7 +60,7 @@ Run on 2026-12-03 after the row was committed: Kaggle CPU kernel (private, `hipp
 | batch 2 (v2) | rejected | 0.3914 | 0.4708 |
 | batch 3 (v3) | **accepted** | 0.4920 | 0.4708 |
 
-Rollback in the same process from v3 to v0 (an older accepted version): the dev Macro F1 recomputed with the restored weights is 0.4708, equal to the logged v0 value. A new process then showed the same version table, v0 served, and the same recomputed F1 (steps 5 accepted case, 6 and 7). The offline runner `virecax-s2-s0-4e290987` also rejects batches 1 and 2 and accepts batch 3; its candidate values differ (0.4382, 0.4080, 0.4919). The app starts with a new Adam optimizer and a new minibatch order; we did not isolate which accounts for the difference. Scope: one seed, three batches, real train postings, no UI clicks; the video keeps the synthetic fixture.
+Rollback in the same process from v3 to v0 (an older accepted version): the dev Macro F1 recomputed with the restored weights is 0.4708, equal to the logged v0 value. A new process then showed the same version table, v0 served, and the same recomputed F1 (steps 5 accepted case, 6 and 7). The offline runner `virecax-s2-s0-4e290987` also rejects batches 1 and 2 and accepts batch 3; its candidate values differ (0.4382, 0.4080, 0.4919). Both the runner and the app start the online phase with a fresh Adam; after loading a checkpoint the app also restarts minibatch order and dropout from the seed. We did not isolate what accounts for the difference. Scope: one seed, three batches, real train postings, no UI clicks; the video keeps the synthetic fixture.
 
 ## 2. Reproduce C1 and C2 on dev (no app needed)
 
