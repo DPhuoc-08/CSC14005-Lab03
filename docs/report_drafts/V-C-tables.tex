@@ -1,37 +1,37 @@
 % Section V-C, "Application Evaluation": paste into sections/05-results-discussion.tex (labels fixed by #23).
-% C1/C2: ViReCAX on dev (test still locked), EMSCAD on test (the single unlock of PR #125; reports/facts.yaml,
-% reports/tables/c{1,2}_emscad_test.csv). C3: docs/app_e2e_test.md, section 3.
-% Figures: upload reports/figures/c2_virecax_dev.png and c2_emscad_test.png next to the section (needs graphicx).
+% C1/C2: both datasets on test (one unlock each: PR #125 EMSCAD, PR #129 ViReCAX; reports/facts.yaml,
+% reports/tables/c{1,2}_{virecax,emscad}_test.csv). C3: docs/app_e2e_test.md, section 3.
+% Figures: upload reports/figures/c2_virecax_test.png and c2_emscad_test.png next to the section (needs graphicx).
 
 \begin{table*}[t]
-\caption{C1: one S2 update ($E^*=5$) against offline 100\% retraining, ViReCAX on development data and EMSCAD on test data}
+\caption{C1: one S2 update ($E^*=5$) against offline 100\% retraining on test data}
 \label{tab:c1}
 \centering
 \begin{tabular}{lccccc}
 \hline
-Dataset (split) & Offline 100\% (s) & S2 update (s) & Speed-up & Macro F1 diff. [95\% CI] & Accepted updates \\
+Dataset & Offline 100\% (s) & S2 update (s) & Speed-up & Macro F1 diff. [95\% CI] & Accepted updates \\
 \hline
-ViReCAX (dev) & $1429.50 \pm 3.76$ & $5.26 \pm 0.04$ & $271.62\times$ & $-0.0269$ [$-0.0453$, $-0.0080$] & 5/4/4 of 52 \\
-EMSCAD (test) & $1214.98 \pm 343.02$ & $5.25 \pm 0.01$ & $231.32\times$ & $-0.0490$ [$-0.0695$, $-0.0289$] & 6/5/5 of 52 \\
+ViReCAX & $1429.50 \pm 3.76$ & $5.26 \pm 0.04$ & $271.62\times$ & $-0.0200$ [$-0.0342$, $-0.0058$] & 5/4/4 of 52 \\
+EMSCAD & $1214.98 \pm 343.02$ & $5.25 \pm 0.01$ & $231.32\times$ & $-0.0490$ [$-0.0695$, $-0.0289$] & 6/5/5 of 52 \\
 \hline
-\multicolumn{6}{p{0.95\textwidth}}{\footnotesize Mean $\pm$ SD over seeds 0, 1, 2. Times come from the timing runs of one Kaggle CPU session (Intel Xeon @ 2.20GHz, 4 logical CPUs, commit 9d14cdf). The F1 difference (S2 minus offline) uses the original runs, with a paired bootstrap interval; the registered non-inferiority margin is $-0.02$.}
+\multicolumn{6}{p{0.95\textwidth}}{\footnotesize Mean $\pm$ SD over seeds 0, 1, 2. Times come from the timing runs of one Kaggle CPU session (Intel Xeon @ 2.20GHz, 4 logical CPUs, commit 9d14cdf). The F1 difference (S2 minus offline) uses the original runs, with a paired bootstrap interval; the registered non-inferiority margin is $-0.02$, and both lower bounds fall below it.}
 \end{tabular}
 \end{table*}
 
 \begin{table*}[t]
-\caption{C2: recall of abnormal postings in the top $k$ of the queue, ViReCAX on development data and EMSCAD on test data}
+\caption{C2: recall of abnormal postings in the top $k$ of the queue on test data}
 \label{tab:c2}
 \centering
 \begin{tabular}{llccc}
 \hline
-Dataset (split) & Top $k$ & Risk order [95\% CI] & Simulated arrival order [95\% CI] & Difference [95\% CI] \\
+Dataset & Top $k$ & Risk order [95\% CI] & Simulated arrival order [95\% CI] & Difference [95\% CI] \\
 \hline
-ViReCAX (dev) & 10\% & 0.1523 [0.1420, 0.1618] & 0.1106 [0.0963, 0.1255] & 0.0417 [0.0239, 0.0585] \\
-ViReCAX (dev) & 20\% & 0.2826 [0.2688, 0.2985] & 0.2055 [0.1879, 0.2280] & 0.0771 [0.0507, 0.1009] \\
-ViReCAX (dev) & 30\% & 0.3961 [0.3782, 0.4153] & 0.3075 [0.2845, 0.3294] & 0.0886 [0.0608, 0.1182] \\
-EMSCAD (test) & 10\% & 0.6725 [0.6155, 0.7225] & 0.0585 [0.0281, 0.0977] & 0.6140 [0.5473, 0.6707] \\
-EMSCAD (test) & 20\% & 0.8304 [0.7824, 0.8722] & 0.1462 [0.0964, 0.2013] & 0.6842 [0.6092, 0.7491] \\
-EMSCAD (test) & 30\% & 0.8908 [0.8568, 0.9243] & 0.2865 [0.2203, 0.3520] & 0.6043 [0.5274, 0.6822] \\
+ViReCAX & 10\% & 0.1555 [0.1486, 0.1623] & 0.0995 [0.0901, 0.1107] & 0.0560 [0.0425, 0.0675] \\
+ViReCAX & 20\% & 0.2824 [0.2709, 0.2925] & 0.2091 [0.1947, 0.2222] & 0.0733 [0.0565, 0.0904] \\
+ViReCAX & 30\% & 0.4006 [0.3871, 0.4136] & 0.3021 [0.2869, 0.3192] & 0.0985 [0.0770, 0.1184] \\
+EMSCAD & 10\% & 0.6725 [0.6155, 0.7225] & 0.0585 [0.0281, 0.0977] & 0.6140 [0.5473, 0.6707] \\
+EMSCAD & 20\% & 0.8304 [0.7824, 0.8722] & 0.1462 [0.0964, 0.2013] & 0.6842 [0.6092, 0.7491] \\
+EMSCAD & 30\% & 0.8908 [0.8568, 0.9243] & 0.2865 [0.2203, 0.3520] & 0.6043 [0.5274, 0.6822] \\
 \hline
 \multicolumn{5}{p{0.95\textwidth}}{\footnotesize Model served after the last batch of S2 at $E^*=5$, seeds 0, 1, 2. Risk is $P(\mathrm{WARNING})+P(\mathrm{SEEDING})$ on ViReCAX and $P(\mathrm{FAKE})$ on EMSCAD. Simulated arrival order is the row order of the split, since the data have no posting time. A random order has expected recall $k$; on EMSCAD test the whole interval of the arrival order at 10\% lies below it.}
 \end{tabular}
@@ -39,9 +39,9 @@ EMSCAD (test) & 30\% & 0.8908 [0.8568, 0.9243] & 0.2865 [0.2203, 0.3520] & 0.604
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.48\textwidth]{c2_virecax_dev.png}\hfill
+\includegraphics[width=0.48\textwidth]{c2_virecax_test.png}\hfill
 \includegraphics[width=0.48\textwidth]{c2_emscad_test.png}
-\caption{C2: recall of abnormal postings in the top $k$ of the queue, ViReCAX on development data (left) and EMSCAD on test data (right), risk order and simulated arrival order, with 95\% confidence intervals; the dotted line is random order.}
+\caption{C2: recall of abnormal postings in the top $k$ of the queue on test data, ViReCAX (left) and EMSCAD (right), risk order and simulated arrival order, with 95\% confidence intervals; the dotted line is random order. The two panels use different vertical scales.}
 \label{fig:c2}
 \end{figure*}
 
