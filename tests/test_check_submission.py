@@ -231,6 +231,33 @@ def test_corrupt_text_member_fails_without_crash(tmp_path, no_ffprobe):
     assert "code/notes.txt" in detail and "README" in detail  # lỗi bố cục không bị ghi đè
 
 
+def test_corrupt_lzma_member_fails_without_crash(tmp_path, no_ffprobe):
+    pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    z = make_zip(tmp_path / "[Group07].zip", extra={"report.pdf": pdf.read_bytes()})
+    with zipfile.ZipFile(z, "a") as zf:
+        zf.writestr("code/notes.txt", "abc " * 200, compress_type=zipfile.ZIP_LZMA)
+    with zipfile.ZipFile(z) as zf:
+        info = zf.getinfo("code/notes.txt")
+    data = bytearray(z.read_bytes())
+    body = info.header_offset + 30 + len(info.filename)  # header cục bộ 30 byte, rồi tên file
+    start, end = body + 9, body + info.compress_size  # giữ 9 byte thuộc tính LZMA, làm hỏng phần nén
+    data[start:end] = b"\xff" * (end - start)
+    z.write_bytes(bytes(data))
+    checks = by_id(cs.run_checks(z, pdf, None, "07"))
+    assert len(checks) == 6
+    assert checks["zip_layout"]["status"] == checks["pii"]["status"] == "FAIL"
+    assert "code/notes.txt" in checks["zip_layout"]["detail"]
+
+
+def test_broken_utf8_member_name_fails_without_crash(tmp_path, no_ffprobe):
+    pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    z = make_zip(tmp_path / "[Group07].zip", extra={"report.pdf": pdf.read_bytes(), "code/é.txt": "x"})
+    z.write_bytes(z.read_bytes().replace("é".encode("utf-8"), b"\xff\xfe"))  # cờ UTF-8 vẫn bật
+    checks = by_id(cs.run_checks(z, pdf, None, "07"))
+    assert len(checks) == 6
+    assert checks["zip_layout"]["status"] == checks["forbidden_files"]["status"] == checks["pii"]["status"] == "FAIL"
+
+
 @pytest.mark.parametrize("value", ["A", "Lan", "Minh"])
 def test_mask_hides_short_strings_completely(value):
     assert cs._mask(value) == "*" * len(value)

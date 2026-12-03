@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import lzma
 import re
 import shutil
 import subprocess
@@ -32,8 +33,10 @@ LINK_SUFFIXES = (".txt", ".md", ".url", ".html")
 TEXT_SUFFIXES = (".md", ".txt", ".py", ".yaml", ".yml", ".json", ".toml", ".cfg", ".ini", ".ipynb",
                  ".tex", ".html", ".rst", ".url", ".sh")
 MAX_TEXT_BYTES = 5_000_000
-# lỗi khi đọc một file trong zip: CRC sai, dữ liệu nén hỏng, file mã hóa hoặc kiểu nén không hỗ trợ
-ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, RuntimeError, OSError, EOFError)
+# lỗi khi mở zip hoặc đọc một file trong đó: CRC sai, dữ liệu nén hỏng (deflate, LZMA), file mã hóa,
+# kiểu nén không hỗ trợ hoặc tên file UTF-8 hỏng
+ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, lzma.LZMAError, RuntimeError, OSError, EOFError,
+                   UnicodeDecodeError)
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Số di động Việt Nam: 0[35789]xxxxxxxx hoặc +84/84[35789]xxxxxxxx, cho phép cách/gạch/chấm giữa các nhóm.
@@ -197,7 +200,7 @@ def run_checks(zip_path: Path, pdf: Path, video: Path | None, group_id: str) -> 
     checks = [check_zip_name(zip_path, group_id)]
     try:
         zf = zipfile.ZipFile(zip_path)
-    except (zipfile.BadZipFile, FileNotFoundError, OSError) as e:
+    except ZIP_READ_ERRORS as e:
         checks.append(result("zip_layout", "FAIL", f"cannot open zip: {e}"))
         checks.append(result("forbidden_files", "FAIL", "cannot open zip: file list not checked"))
         zf = None
