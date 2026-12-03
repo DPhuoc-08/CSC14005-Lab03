@@ -1,0 +1,3 @@
+error,count,share_of_errors,rate_of_true,support_true
+REAL->FAKE,216,0.4596,0.0216,10017
+FAKE->REAL,254,0.5404,0.4951,513

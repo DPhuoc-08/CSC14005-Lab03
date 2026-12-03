@@ -1,0 +1,4 @@
+dataset,split,k_percent,E_star,recall_risk,recall_risk_ci_low,recall_risk_ci_high,recall_arrival,recall_arrival_ci_low,recall_arrival_ci_high,diff,diff_ci_low,diff_ci_high,B,excludes_zero
+virecax,test,10,5,0.1555,0.1486,0.1623,0.0995,0.0901,0.1107,0.056,0.0425,0.0675,10000,True
+virecax,test,20,5,0.2824,0.2709,0.2925,0.2091,0.1947,0.2222,0.0733,0.0565,0.0904,10000,True
+virecax,test,30,5,0.4006,0.3871,0.4136,0.3021,0.2869,0.3192,0.0985,0.077,0.1184,10000,True
