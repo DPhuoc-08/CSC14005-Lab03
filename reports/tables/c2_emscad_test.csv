@@ -1,0 +1,4 @@
+dataset,split,k_percent,E_star,recall_risk,recall_risk_ci_low,recall_risk_ci_high,recall_arrival,recall_arrival_ci_low,recall_arrival_ci_high,diff,diff_ci_low,diff_ci_high,B,excludes_zero
+emscad,test,10,5,0.6725,0.6155,0.7225,0.0585,0.0281,0.0977,0.614,0.5473,0.6707,10000,True
+emscad,test,20,5,0.8304,0.7824,0.8722,0.1462,0.0964,0.2013,0.6842,0.6092,0.7491,10000,True
+emscad,test,30,5,0.8908,0.8568,0.9243,0.2865,0.2203,0.352,0.6043,0.5274,0.6822,10000,True

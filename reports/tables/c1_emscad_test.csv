@@ -1,0 +1,2 @@
+dataset,split,E_star,s2_config,offline_config,device,time_status,time_source,train_sec_offline_mean,train_sec_offline_std,train_sec_s2_update_mean,train_sec_s2_update_std,speedup,diff_macro_f1,ci_low,ci_high,B,s2_accepted_mean,s2_accepted_std,s2_accepted_per_seed,s2_n_updates_per_seed,s2_last_accepted_per_seed,seeds
+emscad,test,5,s2_e5,offline,Linux x86_64 Intel(R) Xeon(R) CPU @ 2.20GHz x4,same device,"timing runs (offline_timing, s2_e5_timing)",1214.977,343.021,5.2524,0.0143,231.3184,-0.049,-0.0695,-0.0289,10000,5.3333,0.4714,6/5/5,52/52/52,46/23/12,0/1/2
