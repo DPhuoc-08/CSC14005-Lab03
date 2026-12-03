@@ -1,0 +1,43 @@
+% §III-C-2 Update loop (issue #64, L-O2; taken over by Phước on 02/12 from Phúc). <= 400 words, Fig. update loop, Algorithm 2.
+% Goes right after §III-C-1 (reports/proposals/app.md, end of file), which stops at "128 new labels trigger an S2 update".
+% Figure: upload docs/report_drafts/update_loop.pdf (built from update_loop.tex) next to architecture.pdf.
+% Sources: app.md §2, §4, §5; app/service.py (#66, behaviour contract); app/moderation.py (#68: build_text, title/body
+% required, 10,000 characters per field); learners/encoder.py (#65); app/checkpoint.py (#73: v0 and batch_epochs);
+% app/backend.py (#67, merged in PR #107 at b25097d): persistence and the shared update_batch.
+% Terms follow app.md §4 (posting, risk score, queue, confirmed label, batch, candidate, served version, dev check, rollback).
+% Reviewer: Hiệp (#64, reassigned from Khang) - check input format, pooling, out-of-cache encoding and the dev/test boundary against §III-B.
+% Labels: sec:method-update, fig:loop, alg:app are new; alg:s123 and sec:method-model come from §III-B (Khang).
+
+\subsubsection{Update loop}
+\label{sec:method-update}
+Fig.~\ref{fig:loop} follows a posting from the form to the served version, and Algorithm~\ref{alg:app} gives the four service calls. The user interface calls the same interface whether it runs on the real backend or on a labelled fake service used for testing.
+
+\textbf{Scoring.} A posting arrives through a form or a CSV file with the ViReCAX fields; title and body are required. The fields are joined by the training template (K5), so the model sees the same text format as in training. A posting from the embedding cache reuses its vector; any other posting is encoded on the fly by the same frozen DistilBERT with the same truncation and mean pooling (Section~\ref{sec:method-model}). The CNN head of the served version $v^\ast$ returns three probabilities, and the risk score is $P(\mathrm{WARNING})+P(\mathrm{SEEDING})$. Scoring a posting again updates its entry instead of duplicating it, and reusing an identifier for different text is rejected.
+
+\textbf{Labels.} The queue lists unlabelled postings by decreasing risk. Each posting holds at most one confirmed label and the latest one counts, so a relabelled posting never adds a sample. A posting already used in an update returns to the pending set only if its label changes.
+
+\textbf{S2 update.} Once at least 128 labels are pending, the service trains one candidate for $E$ epochs from $v^\ast$ on all currently pending labels, with the update rule of Algorithm~\ref{alg:s123}. The candidate replaces $v^\ast$ only if its development Macro F1 is strictly higher; otherwise the weights of $v^\ast$ are restored. Both outcomes consume the batch and add a row to the version log. Test labels are never read.
+
+\textbf{Rollback.} The operator can return to any accepted version. This manual action is recorded in the session's action log, apart from the automatic S2 decision, keeps the history, and cannot restore a rejected candidate. A failed call restores the previous state, so no label or version is lost.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{update_loop.pdf}
+\caption{Scoring path (left) and S2 update loop (right) of the moderation queue. Shaded blocks are model components; orange blocks are human actions.}
+\label{fig:loop}
+\end{figure}
+
+\begin{algorithm}[!t]
+\caption{Service calls of the moderation queue}
+\label{alg:app}
+\begin{algorithmic}[1]
+\REQUIRE served version $v^\ast$ with development score $F^\ast$, stored development score $F_v$ of each accepted version $v$, development set $V$, batch size $b=128$, epochs $E$
+\STATE \textbf{Score}$(x)$: $p\gets\text{\textsc{Head}}_{v^\ast}(\text{\textsc{Embed}}(\text{\textsc{Template}}(x)))$; store risk $1-p_{\mathrm{CLEAN}}$; $x$ is listed in the queue only while it has no confirmed label
+\STATE \textbf{Label}$(x,y)$: remove $x$ from the queue; if $y$ is new or changed, set $y_x\gets y$ and add $x$ to the pending set $P$
+\STATE \textbf{Update}: \textbf{if} $|P|<b$ \textbf{then return} skipped
+\STATE \quad $\theta\gets\text{\textsc{AdamTrain}}(v^\ast,\{(x,y_x):x\in P\},E)$; $F\gets\text{\textsc{MacroF1}}(\theta,V)$; $P\gets\emptyset$
+\STATE \quad \textbf{if} $F>F^\ast$ \textbf{then} $v^\ast\gets\theta$; $F^\ast\gets F$ \textbf{else} restore $v^\ast$
+\STATE \quad log the candidate as accepted or rejected
+\STATE \textbf{Rollback}$(v)$: \textbf{if} $v$ is an accepted version \textbf{then} $v^\ast\gets v$; $F^\ast\gets F_v$; log as manual
+\end{algorithmic}
+\end{algorithm}
