@@ -1,0 +1,55 @@
+% Figure source for §III-C-2 (issue #64): the application's scoring path and S2 update loop.
+% Same build style as reports/figures/architecture.tex. Build: tectonic update_loop.tex (or pdflatex), then upload
+% update_loop.pdf to Prism next to architecture.pdf.
+% Sources: reports/proposals/app.md §2, §5; app/service.py (#66); app/moderation.py (#68); learners/encoder.py (#65);
+% app/checkpoint.py (#73); app/backend.py (#67, merged in PR #107 at b25097d).
+\documentclass[tikz,border=3pt]{standalone}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,shapes.geometric}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=3.4mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, text width=44mm, inner sep=2.5pt, font=\footnotesize},
+  model/.style={box, fill=blue!8},
+  human/.style={box, fill=orange!12},
+  prop/.style={box},
+  dec/.style={draw, diamond, aspect=2.4, align=center, inner sep=0.5pt, font=\footnotesize},
+  arr/.style={-{Stealth[length=1.6mm]}, thick},
+  lab/.style={font=\scriptsize, text=black!75}
+]
+% scoring path (left column, x = 0)
+\node[box] (form)  at (0, 0)     {Form or CSV with ViReCAX fields\\(title and body required)};
+\node[box] (tmpl) at (0,-1.35)  {Field template \texttt{build\_text} (K5)};
+\node[model] (emb) at (0,-2.7)   {Frozen DistilBERT embedding\\(cached, or encoded on the fly)};
+\node[model] (head) at (0,-4.05) {CNN head of the\\served version $v^\ast$};
+\node[box] (risk) at (0,-5.4)   {Probabilities, risk\\$P(\mathrm{W})+P(\mathrm{S})$};
+\node[box] (queue) at (0,-6.6)  {Queue, highest risk first};
+\node[human] (label) at (0,-7.8) {Moderator confirms label\\(latest label counts)};
+% update loop (right column, x = 4.6)
+\node[dec] (full) at (5.2,-7.8)  {$\ge$128 pending\\labels?};
+\node[prop, text width=34mm] (cand) at (5.2,-6.4) {Candidate: $E$ epochs\\from $v^\ast$ (S2)};
+\node[dec] (dev) at (5.2,-5.0)  {dev Macro F1\\$>$ served?};
+\node[prop, text width=34mm] (acc) at (5.2,-3.6) {Accept: candidate\\becomes $v^\ast$};
+\node[prop, text width=26mm] (rej) at (8.6,-5.0) {Reject: restore\\$v^\ast$ weights (K10)};
+\node[prop, text width=34mm] (store) at (5.2,-2.25) {Version store and log\\(every candidate)};
+\node[human, text width=34mm] (roll) at (5.2,-0.7) {Operator:\\manual rollback to an\\accepted version};
+
+\draw[arr] (form) -- (tmpl);
+\draw[arr] (tmpl) -- (emb);
+\draw[arr] (emb) -- (head);
+\draw[arr] (head) -- (risk);
+\draw[arr] (risk) -- (queue);
+\draw[arr] (queue) -- (label);
+\draw[arr] (label) -- (full);
+\draw[arr] (full.east) -- ++(6mm,0) node[lab, right] {no: wait};
+\draw[arr] (full) -- node[lab, right] {yes} (cand);
+\draw[arr] (cand) -- (dev);
+\draw[arr] (dev) -- node[lab, right] {yes} (acc);
+\draw[arr] (dev.east) -- node[lab, above] {no} (rej.west);
+\draw[arr] (acc) -- (store);
+\draw[arr] (rej) |- (store);
+\draw[arr] (roll) -- (store);
+\coordinate (c1) at ([xshift=5mm]head.east |- store.west);
+\draw[thick] (store.west) -- (c1);
+\draw[arr] (c1) -- node[lab, sloped, above] {served $v^\ast$} ([xshift=5mm]head.east) -- (head.east);
+\end{tikzpicture}
+\end{document}
