@@ -1,0 +1,64 @@
+% Section IV-B, "Reproduction protocol and differences": paste into the Experimental Setup section on Prism.
+% Text: docs/report_drafts/lab03_dev_review.md, section IV-B (reviewed in #106). D13 wording follows
+% reports/upstream_evidence.md. If the subsection text is already on Prism, paste only the table (tab:deviations).
+% The table is not counted in the 550-word limit. Uses only table*, tabular and \hline.
+
+\subsection{Reproduction Protocol and Differences}
+\label{sec:setup-ours}
+
+\textbf{Data and stream.} We use ViReCAX and EMSCAD, a public English set of real and fake job postings. For each dataset and seed (0, 1, 2), the initial set contains 1,687 posts. The stream contains 6,656 posts in 52 batches of 128. The 94 posts left over after forming full batches are unused.
+
+\textbf{Systems.} Offline 100\% trains once on the initial set and all 52 batches, totaling 8,343 posts. S1, S2 and S3 follow the paper (Section~IV-A) with $E\in\{1,5\}$. ``Offline 20\%'' is version 0 of the S1 runs. The app serves S2.
+
+\textbf{Roles of the splits.} Dev selects the served version in S2 and S3 and fixes $E^*$, so dev numbers are selection numbers and are labelled ``dev''; final results are test numbers after the unlock. The embedding step reads texts of all splits but no label. Test labels sit in one file that a single function opens; without the unlock flag the code never reads it. Each dataset is unlocked once, logged before any test table is written; a second unlock needs a recorded reason.
+
+\textbf{Metrics in code.} Each version stores class probabilities. Scikit-learn compares their argmax with the true label to calculate accuracy, macro precision, macro recall and Macro F1. Precision, recall and F1 use \texttt{average="macro"}. EMSCAD also reports FAKE-class F1 and PR-AUC. We report means and population standard deviations across three seeds, with 95\% percentile intervals for paired differences from 10,000 bootstrap samples.
+
+\textbf{Registration and $E^*$.} The registry records the run configurations and the rules for claim evaluation. We select $E^*$ from 1 and 5 by comparing mean development Macro F1 of the model served after the last batch across S1--S3 and all three seeds. Ties select 5.
+
+\textbf{App claims.} C1, C2 and C3 are all registered in \texttt{reports/registry.csv} before they are measured.
+\begin{itemize}
+\item \emph{C1, update cost.} Seconds per S2 update at $E^*$ against retraining offline 100\% on the same device, plus the Macro F1 difference (success: cheaper on both datasets and the lower bound above the margin $-0.02$, fixed beforehand).
+\item \emph{C2, triage.} Recall of abnormal posts in the first 10\%, 20\%, 30\% of the queue ordered by risk ($P(\mathrm{WARNING})+P(\mathrm{SEEDING})$ on ViReCAX, $P(\mathrm{FAKE})$ on EMSCAD) against a simulated arrival order, the row order of the split, since the data have no posting time. EMSCAD is split at random, so this control is near random order (Section~V-C). Success: lower bound above 0 at every $k$, on test.
+\item \emph{C3, deployment cost.} Services, installation steps, startup time, peak RAM and p50/p95 latency.
+\end{itemize}
+
+\textbf{Software and hardware.} The local setup targets Python 3.12. Each run records its actual Python and library versions, commit, CPU model and core count in \texttt{meta.yaml}. For example, the EMSCAD baseline records Python 3.13.18 on Kaggle. The cache is computed once on a Kaggle GPU, and the classifier head trains from the stored vectors on CPU. C1 uses the separate \texttt{*\_timing} pair from one Kaggle session with matching CPU metadata.
+
+\textbf{Deviations.} Table~\ref{tab:deviations} lists where the paper and the original code differ (D) and where we chose differently (K). We reuse the Hugging Face weights and the paper's protocol; everything else is ours.
+
+\begin{table*}[t]
+\caption{Deviations of the paper (D) and of our reproduction (K) from the original code}
+\label{tab:deviations}
+\centering
+\footnotesize
+\begin{tabular}{p{0.05\textwidth}p{0.47\textwidth}p{0.39\textwidth}}
+\hline
+Code & Deviation & Reason (K) / our handling (D) \\
+\hline
+D1 & The paper reports learning rate 0.01, the original code uses $10^{-3}$ & We use $10^{-3}$, as the code does \\
+D3 & S3 trains on the 4 merged batches, not batch $k$, at every 4th batch, and selects on dev & We follow it ($M=4$) \\
+D5 & The offline loader removes \texttt{[CLS]} and turns \texttt{[SEP]} into \texttt{</s>}; the online loader keeps both & One field template for all stages (K5) \\
+D6 & DistilBERT vector is the mean over all 512 positions, padding included & We copy it, so cached vectors match the original input \\
+D8 & The paper gives no batch size for the stream; the code uses 128 & We use 128, so the stream has 52 batches \\
+D10 & S2 evaluates the dev-best versions on test & We select on dev only and report test after the unlock \\
+D11 & Initial model and stream serialise fields differently & One template (K2, K5) for training, stream and app \\
+D12 & S3 starts after the first post of the stream & K7 \\
+D13 & ACSA loader shuffles, so the logged metric covers only the final shuffled batch (22 dev or 14 test posts) & Task 2 is out of scope; no comparison on Task 2 \\
+D14 & LSTM head gets a 2-D tensor, so a minibatch is one sequence & Kept for ViSoBERT-LSTM, with a test \\
+D15 & The paper picks $E$ and highlights 52.62 at $E=1$ on test (p.~19) & We fix $E^*$ on dev \\
+D17 & ViSoBERT checkpoint lacks pooler weights, so they start random & K9 \\
+D18 & \texttt{reload\_model()} loads only when the best version changes, so a rejected candidate stays in memory & K10 \\
+K1 & NFC normalisation before any text clean-up & Equal text gets one form, so cache keys and the app agree \\
+K2 & The 21 field labels are assigned by column name; birth year and age stay empty & The original assigns labels by position (\texttt{utils.py:21-23}), so with 19 columns \texttt{min\_age} carries the birth-year label \\
+K3 & The cache is computed in \texttt{eval()}, fp32, no dropout (D2) & Frozen encoder: one GPU pass, then CPU runs. Side effect: the encoder dropout (0.1) the original keeps on during training is lost (Section~V-F) \\
+K4 & Seeds set \texttt{random}, NumPy and PyTorch (D9) & Identical reruns, and seeds 0, 1, 2 give the spread the paper does not report \\
+K5 & One field template shared by data preparation and the app & The app scores exactly the text that was trained on \\
+K6 & S2 accepts only if dev F1 is strictly above the best so far, v0 included & The original is undefined on ties: \texttt{find\_one(sort=...)} takes the largest \texttt{avg\_f1} and does not say which version wins a tie \\
+K7 & S3 does not skip the first post of the stream & D12 is an off-by-one in the original, not a design choice \\
+K8 & EMSCAD preparation: the same field template and cleaning as ViReCAX, exact duplicates removed (groups with conflicting labels dropped), a stratified 70/10/20 split with data seed 0, and the training set subsampled to 8,437 posts & EMSCAD is in neither the paper nor the original code; the split ratio and training size follow ViReCAX, so the stream has the same 52 batches \\
+K9 & Pooler initialised with fixed seed 0 and its hash recorded & The original uses an unseeded random pooler; we make the cache reproducible \\
+K10 & A rejected S2/S3 candidate is rolled back to the best weights (\texttt{restore()}) & Matches ``the old model remains in use'' (paper p.~14); the app serves a model that passed the dev check \\
+\hline
+\end{tabular}
+\end{table*}
