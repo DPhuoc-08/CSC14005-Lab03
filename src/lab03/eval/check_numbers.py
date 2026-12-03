@@ -6,6 +6,7 @@
 Mọi số thập phân trong PDF phải khớp, KÈM DẤU, một giá trị v trong facts ở một trong ba dạng:
 `round(v*100, 2)` (dạng %), `round(v, 4)` hoặc `round(v, 2)`; không khớp thì vào `unsourced`.
 Số âm trong PDF chỉ khớp giá trị âm (0.0123 không khớp -0.0123). Thoát mã 1 nếu còn số không nguồn.
+Số có dấu phẩy hàng nghìn (1,429.50) được đọc nguyên số; mã arXiv (arXiv:1910.01108) không phải số liệu nên bỏ qua.
 
 facts_manual.yaml: mỗi mục `{value: <số hoặc danh sách số>, source: "<nguồn>"}`; thiếu `source` là lỗi.
 """
@@ -20,10 +21,11 @@ from pathlib import Path
 import yaml
 from pypdf import PdfReader
 
-# số thập phân đứng riêng: không dính chữ/số/dấu chấm/gạch chéo ở hai bên (loại DOI, phiên bản, ngày)
-DECIMAL = re.compile(r"(?<![\w./])[-−]?\d+\.\d+(?![\w/]|\.\d)")
-# số mục/hình/bảng/công thức không phải số liệu
-LABEL_BEFORE = re.compile(r"(?:Sec(?:tion|\.)?|Fig(?:ure|\.)?|Table|TABLE|Eq(?:uation|\.)?|Appendix|§)\s*$")
+# số thập phân đứng riêng: không dính chữ/số/dấu chấm/gạch chéo ở hai bên (loại DOI, phiên bản, ngày);
+# phần nguyên có thể có dấu phẩy hàng nghìn (1,429.50), nếu không regex chỉ bắt được "429.50"
+DECIMAL = re.compile(r"(?<![\w./])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d+(?![\w/]|\.\d)")
+# số mục/hình/bảng/công thức và mã arXiv không phải số liệu
+LABEL_BEFORE = re.compile(r"(?:Sec(?:tion|\.)?|Fig(?:ure|\.)?|Table|TABLE|Eq(?:uation|\.)?|Appendix|§|arXiv:?)\s*$")
 HEADING_AFTER = re.compile(r"^\s+[A-Z]")
 
 
@@ -79,7 +81,7 @@ def extract_numbers(pdf_path: Path) -> list[dict]:
                 if LABEL_BEFORE.search(before) or (not before.strip() and HEADING_AFTER.match(after)):
                     continue
                 raw = m.group(0)
-                value = float(raw.replace("−", "-"))
+                value = float(raw.replace("−", "-").replace(",", ""))
                 found.append({"text": raw, "value": value, "page": page_no,
                               "context": line.strip()[:120]})
     return found
