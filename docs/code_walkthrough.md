@@ -286,8 +286,6 @@ Each contract error code maps to a fixed message.
 
 ## Real service: `app/backend.py` (Khang, #67)
 
-> Draft written by Claude for Khang to read and rewrite in his own words.
-
 **Flow.** `create_service(checkpoint)` loads the v0 checkpoint (#73) with `load_checkpoint`, the dev split of the checkpoint's dataset (ViReCAX if `meta` names none), and any saved state in `app_state/<weights_sha256[:16]>/`. `score` encodes new posts (#65) and queues them. `label` stores one label per post, last label wins. `maybe_update` waits for 128 pending labels, then trains one S2 batch. `versions` and `rollback` manage the served version.
 
 **Inputs and outputs.** Inputs are `Post` objects and labels from the moderator. Outputs follow the #66 contract: `ScoredPost` with three probabilities and risk = P(WARNING) + P(SEEDING), `LabelReceipt`, `UpdateResult`, `VersionInfo`. Test labels are never read.
