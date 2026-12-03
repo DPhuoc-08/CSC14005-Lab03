@@ -222,17 +222,17 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 
 ## Submission check: `scripts/check_submission.py` (Hiệp)
 
-**Flow.** `python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <pdf> --video <file> --group-id NN --out <json>` runs six independent checks and writes `{zip, group_id, summary, checks: [{id, status, detail}]}`. `status` is `PASS`, `FAIL` or `UNVERIFIED`, and `UNVERIFIED` never counts as a pass. The exit code is 1 on any `FAIL`; an unreadable zip or PDF is a `FAIL`, never a crash.
+**Flow.** `python scripts/check_submission.py --zip "[GroupNN].zip" --pdf <pdf> --video <file> --group-id NN --out <json>` runs six checks (`run_checks`, `check_*`, `find_pii`) and writes `{zip, group_id, summary, checks: [{id, status, detail}]}`. `status` is `PASS`, `FAIL` or `UNVERIFIED`, and `UNVERIFIED` never counts as a pass. The exit code is 1 on any `FAIL`; an unreadable zip, zip member or PDF is a `FAIL`, not a crash. No training or inference.
 
 **Checks.**
 1. `zip_name`: matches `^\[Group\d{2}\]\.zip$`, and the digits equal `--group-id`.
 2. `zip_layout`: `code/README.md`, something under `code/src/`, exactly one PDF whose SHA-256 matches `--pdf`, and exactly one link file (a text file at the zip root with an `http(s)` URL; our reading of the brief).
-3. `forbidden_files`: no `*.parquet`, `*.pt`, `*.bin`, `*.safetensors`, no path component `cache`, `checkpoints`, `app_state` or `examples_local`, and no `*.csv` except `reports/registry.csv` and `reports/tables/errors_*.csv`.
-4. `video_duration`: `ffprobe` duration at most 1800 s. Without `ffprobe` or `--video` it is `UNVERIFIED`; a missing file is `FAIL`.
+3. `forbidden_files`: no `*.parquet`, `*.pt`, `*.bin`, `*.safetensors`, no path component `cache`, `checkpoints`, `app_state` or `examples_local`, and no `*.csv` except `code/reports/registry.csv` and `code/reports/tables/errors_*.csv`.
+4. `video_duration`: `ffprobe` duration at most 1800 s. No `--video`, or `ffprobe` missing or failing: `UNVERIFIED`; a missing file: `FAIL`.
 5. `pdf_headings`: each of the 8 headings must start a line of the `pypdf` text, case-insensitively, optionally after a numeral such as `II.`. `Proposed` also matches `Proposed Method`.
-6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by a name that starts with a letter (empty, `<XXX>`, `[SEP]`, `***`, punctuation, masked phones such as `09XXXXXX08`, `XXX` and synthetic `value-N` pass), over the PDF and every text file in the zip (up to 5 MB each). Floats such as `0.912345678` are not phones. The output gives the source and a masked match only.
+6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by a name that starts with a letter (empty, `<XXX>`, `[SEP]`, `***`, punctuation, masked phones such as `09XXXXXX08`, `XXX` and synthetic `value-N` pass), over the PDF and zip text files (up to 5 MB each). Floats such as `0.912345678` are not phones. Output: source and masked match (≤4: fully; ≤8: ends kept).
 
-**Limits.** The heading check cannot tell a real title from a line that starts with the same word. The PII check can miss unusual formats and cannot see images or binary files. Tests build fake zips and PDFs, assemble fake phone and e-mail strings at run time, and scan every tracked text file with `pii`.
+**Limits.** The heading check can mistake a line starting with the same word for a title. The PII check can miss unusual formats and cannot see images or binaries. Tests build fake zips and PDFs, assemble fake phones and e-mails at run time, and run `pii` over all tracked text files.
 
 ## Moderation app: `app/moderation.py`, `app/ui.py` (Phước, #68)
 

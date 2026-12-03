@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 ZIP_NAME = re.compile(r"^\[Group(\d{2})\]\.zip$")
@@ -31,6 +32,8 @@ LINK_SUFFIXES = (".txt", ".md", ".url", ".html")
 TEXT_SUFFIXES = (".md", ".txt", ".py", ".yaml", ".yml", ".json", ".toml", ".cfg", ".ini", ".ipynb",
                  ".tex", ".html", ".rst", ".url", ".sh")
 MAX_TEXT_BYTES = 5_000_000
+# lỗi khi đọc một file trong zip: CRC sai, dữ liệu nén hỏng, file mã hóa hoặc kiểu nén không hỗ trợ
+ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, RuntimeError, OSError, EOFError)
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 # Số di động Việt Nam: 0[35789]xxxxxxxx hoặc +84/84[35789]xxxxxxxx, cho phép cách/gạch/chấm giữa các nhóm.
@@ -147,7 +150,10 @@ def check_headings(text: str) -> dict:
 
 
 def _mask(s: str) -> str:
-    return s[:2] + "*" * max(len(s) - 4, 1) + s[-2:]
+    if len(s) <= 4:  # chuỗi ngắn (tên 2-4 ký tự): che hết
+        return "*" * len(s)
+    keep = 1 if len(s) <= 8 else 2  # tên 5-8 ký tự chỉ giữ một ký tự mỗi đầu
+    return s[:keep] + "*" * (len(s) - 2 * keep) + s[-keep:]
 
 
 def find_pii(text: str) -> list[tuple[str, str]]:
@@ -172,12 +178,18 @@ def check_pii(sources: dict[str, str]) -> dict:
 
 
 # ---------------------------------------------------------------- điều phối
-def read_zip_texts(zf: zipfile.ZipFile) -> dict[str, str]:
+def read_zip_texts(zf: zipfile.ZipFile, unreadable: list[str] | None = None) -> dict[str, str]:
+    """Tên -> văn bản. Tên các file văn bản không đọc được được thêm vào `unreadable`."""
     texts = {}
     for info in zf.infolist():
         if info.is_dir() or not info.filename.lower().endswith(TEXT_SUFFIXES) or info.file_size > MAX_TEXT_BYTES:
             continue
-        texts[info.filename] = zf.read(info).decode("utf-8", errors="replace")
+        try:
+            texts[info.filename] = zf.read(info).decode("utf-8", errors="replace")
+        except ZIP_READ_ERRORS:
+            if unreadable is None:
+                raise
+            unreadable.append(info.filename)
     return texts
 
 
@@ -187,20 +199,27 @@ def run_checks(zip_path: Path, pdf: Path, video: Path | None, group_id: str) -> 
         zf = zipfile.ZipFile(zip_path)
     except (zipfile.BadZipFile, FileNotFoundError, OSError) as e:
         checks.append(result("zip_layout", "FAIL", f"cannot open zip: {e}"))
+        checks.append(result("forbidden_files", "FAIL", "cannot open zip: file list not checked"))
         zf = None
     texts: dict[str, str] = {}
+    unscanned = "cannot open zip" if zf is None else ""  # phần zip chưa quét được thì pii không được PASS
     if zf is not None:
         with zf:
             names = zf.namelist()
-            texts = read_zip_texts(zf)
+            unreadable: list[str] = []
+            texts = read_zip_texts(zf, unreadable)
             layout = check_zip_layout(names, texts)
+            if unreadable:
+                unscanned = "cannot read zip member(s): " + ", ".join(unreadable[:10])
+                other = f"; {layout['detail']}" if layout["status"] == "FAIL" else ""  # giữ cả lỗi bố cục
+                layout = result("zip_layout", "FAIL", unscanned + other)
             if layout["status"] == "PASS":
                 member = next(n for n in names if n.lower().endswith(".pdf"))
                 try:
                     with zf.open(member) as packed, pdf.open("rb") as supplied:
                         if hashlib.file_digest(packed, "sha256").digest() != hashlib.file_digest(supplied, "sha256").digest():
                             layout = result("zip_layout", "FAIL", f"{member} differs from --pdf {pdf.name}")
-                except (OSError, RuntimeError, zipfile.BadZipFile) as e:
+                except ZIP_READ_ERRORS as e:
                     layout = result("zip_layout", "FAIL", f"cannot compare packaged PDF with --pdf: {e}")
         checks.append(layout)
         checks.append(check_forbidden(names))
@@ -212,7 +231,11 @@ def run_checks(zip_path: Path, pdf: Path, video: Path | None, group_id: str) -> 
         checks.append(result("pii", "FAIL", f"cannot read PDF {pdf}: {e}"))
         return checks
     checks.append(check_headings(ptext))
-    checks.append(check_pii({f"pdf:{pdf.name}": ptext, **{f"zip:{n}": t for n, t in texts.items()}}))
+    pii = check_pii({f"pdf:{pdf.name}": ptext, **{f"zip:{n}": t for n, t in texts.items()}})
+    if unscanned:
+        found = f"; {pii['detail']}" if pii["status"] == "FAIL" else ""
+        pii = result("pii", "FAIL", f"zip not fully scanned ({unscanned}){found}")
+    checks.append(pii)
     return checks
 
 
