@@ -230,7 +230,7 @@ Probabilities are always those of the **candidate** k, saved before any restore,
 3. `forbidden_files`: no `*.parquet`, `*.pt`, `*.bin`, `*.safetensors`, no path component `cache`, `checkpoints`, `app_state` or `examples_local`, and no `*.csv` except `code/reports/registry.csv` and `code/reports/tables/errors_*.csv`.
 4. `video_duration`: `ffprobe` duration at most 1800 s. No `--video`, or `ffprobe` missing or failing: `UNVERIFIED`; a missing file: `FAIL`.
 5. `pdf_headings`: each of the 8 headings must start a line of the `pypdf` text, case-insensitively, optionally after a numeral such as `II.`. `Proposed` also matches `Proposed Method`.
-6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by a name that starts with a letter (empty, `<XXX>`, `[SEP]`, `***`, punctuation, masked phones such as `09XXXXXX08`, `XXX` and synthetic `value-N` pass), over the PDF and zip text files (up to 5 MB each). Floats such as `0.912345678` are not phones. Output: source and masked match (up to 4 characters: fully).
+6. `pii`: Vietnamese mobile numbers, e-mail addresses, and `người liên hệ: ` followed by a name that starts with a letter (empty, `<XXX>`, `[SEP]`, `***`, punctuation, masked phones such as `09XXXXXX08`, `XXX` and synthetic `value-N` pass), over the PDF and zip text files (up to 5 MB each). Floats such as `0.912345678` are not phones. Output: source and masked match (≤4: fully; ≤8: ends kept).
 
 **Limits.** The heading check can mistake a line starting with the same word for a title. The PII check can miss unusual formats and cannot see images or binaries. Tests build fake zips and PDFs, assemble fake phones and e-mails at run time, and run `pii` over all tracked text files.
 

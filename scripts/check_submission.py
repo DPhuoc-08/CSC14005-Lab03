@@ -150,9 +150,10 @@ def check_headings(text: str) -> dict:
 
 
 def _mask(s: str) -> str:
-    if len(s) <= 4:  # giữ 2 ký tự mỗi đầu sẽ lộ nguyên chuỗi ngắn
+    if len(s) <= 4:  # chuỗi ngắn (tên 2-4 ký tự): che hết
         return "*" * len(s)
-    return s[:2] + "*" * max(len(s) - 4, 1) + s[-2:]
+    keep = 1 if len(s) <= 8 else 2  # tên 5-8 ký tự chỉ giữ một ký tự mỗi đầu
+    return s[:keep] + "*" * (len(s) - 2 * keep) + s[-keep:]
 
 
 def find_pii(text: str) -> list[tuple[str, str]]:
@@ -210,7 +211,8 @@ def run_checks(zip_path: Path, pdf: Path, video: Path | None, group_id: str) -> 
             layout = check_zip_layout(names, texts)
             if unreadable:
                 unscanned = "cannot read zip member(s): " + ", ".join(unreadable[:10])
-                layout = result("zip_layout", "FAIL", unscanned)
+                other = f"; {layout['detail']}" if layout["status"] == "FAIL" else ""  # giữ cả lỗi bố cục
+                layout = result("zip_layout", "FAIL", unscanned + other)
             if layout["status"] == "PASS":
                 member = next(n for n in names if n.lower().endswith(".pdf"))
                 try:

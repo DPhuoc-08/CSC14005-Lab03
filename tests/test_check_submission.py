@@ -224,10 +224,24 @@ def test_corrupt_text_member_fails_without_crash(tmp_path, no_ffprobe):
     assert checks["zip_layout"]["status"] == checks["pii"]["status"] == "FAIL"
     assert "code/notes.txt" in checks["zip_layout"]["detail"]
 
+    z2 = make_zip(tmp_path / "[Group08].zip", extra={"report.pdf": pdf.read_bytes(), "code/notes.txt": marker},
+                  drop=("code/README.md",))
+    z2.write_bytes(z2.read_bytes().replace(marker.encode(), b"CORRUPT-ME-1111"))
+    detail = by_id(cs.run_checks(z2, pdf, None, "08"))["zip_layout"]["detail"]
+    assert "code/notes.txt" in detail and "README" in detail  # lỗi bố cục không bị ghi đè
+
 
 @pytest.mark.parametrize("value", ["A", "Lan", "Minh"])
 def test_mask_hides_short_strings_completely(value):
     assert cs._mask(value) == "*" * len(value)
+
+
+@pytest.mark.parametrize("value,masked", [
+    ("Hoang", "H***g"), ("Nguyen", "N****n"), ("abcdefgh", "a******h"),
+    ("09" + "123456" + "78", "09******78"),
+])
+def test_mask_keeps_at_most_one_char_per_end_up_to_eight(value, masked):
+    assert cs._mask(value) == masked
 
 
 def test_valid_external_pdf_does_not_mask_different_packaged_pdf(tmp_path):
