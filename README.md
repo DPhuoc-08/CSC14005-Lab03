@@ -247,7 +247,13 @@ docs/code_walkthrough.md
 
 ## Data preparation and embedding cache
 
-Prepare the splits as described in the **Data** section above (ViReCAX: `python -m lab03.data.virecax --raw-dir <authorized copy>`; EMSCAD: `python -m lab03.data.emscad --raw-path data/raw_emscad/fake_job_postings.csv`), then build the streams and the embedding cache:
+Prepare the splits as described in the **Data** section above (ViReCAX: `python -m lab03.data.virecax --raw-dir <authorized copy>`; EMSCAD: `python -m lab03.data.emscad --raw-path data/raw_emscad/fake_job_postings.csv`), then build the streams and the embedding cache. These commands overwrite `manifests/<ds>.json`. If you work from the submission zip (`code/` has no `.git`), copy the two original manifests aside first, from inside `code/`; you need them to run the report (see **Reproducing the results**):
+
+```bash
+mkdir -p ../manifests-orig
+cp manifests/virecax.json manifests/emscad.json ../manifests-orig/
+```
+
 
 ```bash
 # 20% initial set + 52 batches of 128, seeds 0, 1, 2 (writes streams/<ds>_seed<k>.json):
@@ -304,10 +310,25 @@ Run this block with Bash. The eight error-analysis CSVs contain aggregate counts
 - `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` once #16 adds them (committed, not generated).
 - Test labels `data/<ds>/test_labels.parquet` are read only by the unlock step below.
 
-**If you prepared the data yourself, restore the committed manifests.** The preparation commands rewrite `manifests/<ds>.json` (at least `lab_commit`), so its hash no longer matches the one recorded in the runs and the report refuses them. Restore the committed manifests, then check your files against them:
+**If you prepared the data yourself, restore the committed manifests.** The preparation commands rewrite `manifests/<ds>.json` (at least `lab_commit`), so its hash no longer matches the one recorded in the runs and the report refuses them. Restore the original manifests in one of two ways.
+
+In a clone of the GitHub repository:
 
 ```bash
 git restore manifests/virecax.json manifests/emscad.json
+```
+
+In `code/` from the submission zip (`git restore` does not work there, there is no `.git`), from inside `code/`, copy back the files you saved before preparing the data:
+
+```bash
+cp ../manifests-orig/virecax.json ../manifests-orig/emscad.json manifests/
+```
+
+If you did not save them, extract `code/manifests/virecax.json` and `code/manifests/emscad.json` from the submission zip again and put them in `code/manifests/`.
+
+Then check your files against the restored manifests:
+
+```bash
 python - <<'PY'
 import hashlib, json, pathlib
 for ds in ("virecax", "emscad"):
