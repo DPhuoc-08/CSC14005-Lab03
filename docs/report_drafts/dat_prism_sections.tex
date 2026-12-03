@@ -62,30 +62,29 @@ Test (locked) & 3,510 & 171 & 4.87 \\
 \end{table}
 
 % V-B
+% Test results: PR #125, reports/tables/main_emscad_test.csv and reports/facts.yaml.
 \subsection{EMSCAD results}
-Table~\ref{tab:emscad-dev} reports the final served DistilBERT--CNN model on EMSCAD dev. Values are percentages, shown as mean \(\pm\) population standard deviation across seeds 0, 1 and 2. Offline 100\% trains on all retained examples from initialization and the stream.
+Table~\ref{tab:emscad-test} reports the final served DistilBERT--CNN model on the EMSCAD test split. Values are percentages, shown as mean \(\pm\) population standard deviation across seeds 0, 1 and 2. Offline 100\% trains on all retained examples from initialization and the stream.
 
 \begin{table}[!t]
 \centering
-\caption{EMSCAD baseline performance on the development split. Values are mean and population standard deviation across three seeds.}
-\label{tab:emscad-dev}
+\caption{EMSCAD baseline performance on the test split. Values are mean and population standard deviation across three seeds.}
+\label{tab:emscad-test}
 \footnotesize
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{lrrr}
 \hline
 Method & Macro F1 (\%) & FAKE F1 (\%) & PR-AUC (\%) \\
 \hline
-Offline (100\% train) & $77.31\mathord{\pm}4.68$ & $56.33\mathord{\pm}9.26$ & $69.29\mathord{\pm}4.41$ \\
-S1 ($E=1$) & $60.41\mathord{\pm}8.49$ & $23.13\mathord{\pm}16.86$ & $51.25\mathord{\pm}3.79$ \\
-S1 ($E=5$) & $64.52\mathord{\pm}7.41$ & $31.48\mathord{\pm}14.90$ & $44.71\mathord{\pm}3.70$ \\
-S2 ($E=1$) & $65.82\mathord{\pm}12.07$ & $34.11\mathord{\pm}24.12$ & $47.06\mathord{\pm}6.92$ \\
-S2 ($E=5$) & $73.77\mathord{\pm}1.94$ & $49.92\mathord{\pm}3.68$ & $49.61\mathord{\pm}4.88$ \\
-S3 ($E=1$) & $69.11\mathord{\pm}5.84$ & $40.64\mathord{\pm}11.23$ & $43.64\mathord{\pm}10.22$ \\
-S3 ($E=5$) & $74.11\mathord{\pm}0.74$ & $50.80\mathord{\pm}1.30$ & $53.44\mathord{\pm}0.37$ \\
+Offline (100\% train) & $79.99\mathord{\pm}5.04$ & $61.53\mathord{\pm}9.93$ & $70.71\mathord{\pm}5.16$ \\
+S1 ($E=1$) & $61.96\mathord{\pm}9.46$ & $26.19\mathord{\pm}18.79$ & $50.36\mathord{\pm}6.93$ \\
+S1 ($E=5$) & $66.47\mathord{\pm}6.97$ & $35.27\mathord{\pm}13.97$ & $47.31\mathord{\pm}5.89$ \\
+S2 ($E=1$) & $66.14\mathord{\pm}12.36$ & $34.79\mathord{\pm}24.70$ & $47.18\mathord{\pm}7.57$ \\
+S2 ($E=5$) & $75.09\mathord{\pm}2.07$ & $52.53\mathord{\pm}3.88$ & $51.04\mathord{\pm}5.97$ \\
+S3 ($E=1$) & $70.48\mathord{\pm}3.56$ & $43.27\mathord{\pm}6.92$ & $45.43\mathord{\pm}8.62$ \\
+S3 ($E=5$) & $74.37\mathord{\pm}1.34$ & $51.30\mathord{\pm}2.43$ & $53.44\mathord{\pm}4.53$ \\
 \hline
 \end{tabular}
 \end{table}
 
-Offline 100\% had the highest mean dev Macro F1, FAKE F1 and PR-AUC. Among the online strategies, S3 at $E=5$ had the highest mean dev Macro F1. S1 and S2 at $E=1$ each predicted every dev example as REAL for seed 1. Those runs had zero FAKE F1. The prespecified selection rule picked $E^*=5$ across S1--S3 on dev.
-
-EMSCAD and ViReCAX scores are not directly comparable because the datasets differ in language (English and Vietnamese), label cardinality (binary and three-class), and class balance (FAKE is rare on EMSCAD). We assess transfer qualitatively through strategy rankings and trends. The headline test scores are reserved for the authorized GL3 evaluation.
+Offline 100\% achieved the highest mean Macro F1, FAKE F1 and PR-AUC on test. Among the online strategies, S2 at $E^*=5$ had the highest mean Macro F1 and FAKE F1, while S3 at $E=5$ had the highest mean PR-AUC. The epochs and serving policy were fixed on development data before opening the test split. EMSCAD and ViReCAX results are not directly comparable because the datasets differ in language, number of classes and class balance.
