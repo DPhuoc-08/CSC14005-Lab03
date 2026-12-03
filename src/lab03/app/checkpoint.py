@@ -183,6 +183,13 @@ def load_checkpoint(path: str | Path, cache: str | Path | None = None, encoder: 
 
 
 # ---------------------------------------------------------------- tạo v0
+def torch_num_threads() -> int:
+    """Số luồng intra-op torch đang dùng. Cùng seed và cache, đổi số này là đổi trọng số v0 (#69)."""
+    import torch
+
+    return int(torch.get_num_threads())
+
+
 def create_v0(config_path: str | Path, seed: int, out: str | Path, overwrite: bool = False) -> dict[str, Any]:
     """Huấn luyện v0 trên `stream.init` (như `strategies.common.init_version`), lưu, nạp lại và đối chiếu."""
     cfg = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
@@ -214,6 +221,7 @@ def create_v0(config_path: str | Path, seed: int, out: str | Path, overwrite: bo
     info = train_initial(learner, texts, labels, dev_texts, splits.dev["label"].tolist(),
                          cfg_value(cfg, "init_epochs"), cfg_value(cfg, "init_patience"))
     train_sec = time.perf_counter() - started
+    threads = torch_num_threads()  # chỉ ghi lại, không cố định
     dev_probs = learner.predict_proba(dev_texts)
 
     environment = run.run_meta()
@@ -230,6 +238,7 @@ def create_v0(config_path: str | Path, seed: int, out: str | Path, overwrite: bo
         "best_dev_loss": info["best_dev_loss"],
         "f1_dev": dev_macro_f1(dev_probs, splits.dev["label"].to_numpy(dtype=int)),
         "train_sec": round(train_sec, 3),
+        "torch_num_threads": threads,  # tùy chọn khi đọc: checkpoint tạo trước đó không có khóa này
         "n_init": len(stream.init),
         "config": cfg,
         "dataset_manifest_sha256": run.manifest_sha256(DATASET),
@@ -284,7 +293,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         else:
             meta = create_v0(args.config, args.seed, args.out, overwrite=args.overwrite)
             print(f"Wrote {args.out}: dev Macro F1 {meta['f1_dev']:.6f}, {meta['epochs_run']} epochs "
-                  f"(best {meta['best_epoch']}), {meta['train_sec']:.1f} s; reload gives identical dev probabilities")
+                  f"(best {meta['best_epoch']}), {meta['train_sec']:.1f} s "
+                  f"with {meta['torch_num_threads']} torch threads; "
+                  "reload gives identical dev probabilities")
     except (CheckpointError, FileNotFoundError) as exc:  # thiếu data/, streams/ hoặc manifest
         raise SystemExit(f"Error: {exc}") from None
 

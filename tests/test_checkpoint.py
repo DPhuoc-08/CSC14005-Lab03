@@ -5,7 +5,9 @@ Phần kiểm `meta.json` chạy được trên CI không có torch; phần lưu
 import hashlib
 import json
 import shutil
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -127,6 +129,45 @@ def test_cli_reports_missing_data(tmp_path, monkeypatch, manifest):
         ck.main(["--config", str(CONFIG), "--seed", "0", "--out", str(tmp_path / "out")])
 
 
+def test_checkpoint_without_thread_count_stays_valid(fake_dir, manifest):
+    """Checkpoint tạo trước khi có `torch_num_threads` (gồm bản chuẩn `lab03-ckpt-v0`) vẫn đọc được."""
+    assert "torch_num_threads" not in ck.read_meta(fake_dir, manifest)
+
+
+def test_create_records_torch_thread_count(tmp_path, monkeypatch, toy_splits):
+    """Chạy được không cần torch: việc học, lưu và nạp lại được thay bằng bản giả."""
+    probs = np.full((len(toy_splits.dev), 3), 1 / 3)
+
+    class Learner:
+        lr, minibatch = 0.001, 32
+
+        def predict_proba(self, texts):
+            return probs
+
+        def snapshot(self):
+            return {}
+
+    cache = tmp_path / "cache.npy"
+    np.save(cache, np.zeros((1, ck.DIM), dtype=np.float32))
+    ck._ids_file(cache).write_text("[]", encoding="utf-8")
+    stream = contracts.Stream("virecax", 0, toy_splits.train["id"].tolist()[:60], [])
+    info = {"epochs_run": 1, "best_epoch": 1, "best_dev_loss": 1.0}
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(get_num_threads=lambda: 7))
+    monkeypatch.setattr(ck, "default_cache", lambda: cache)
+    monkeypatch.setattr(ck, "_cache_manifest", lambda path: {**MANIFEST, "npy_sha256": ck.embed.sha256_file(cache)})
+    monkeypatch.setattr(ck.run, "set_seed", lambda seed: None)
+    monkeypatch.setattr(ck.run, "run_meta", lambda: {"commit": "c", "dirty": False, "python": "3", "libraries": {}})
+    monkeypatch.setattr(ck.run, "make_learner", lambda *args: Learner())
+    monkeypatch.setattr(ck.run, "manifest_sha256", lambda dataset: "3" * 64)
+    monkeypatch.setattr(ck.contracts.Splits, "load", lambda dataset: toy_splits)
+    monkeypatch.setattr(ck.contracts.Stream, "load", lambda path: stream)
+    monkeypatch.setattr(ck, "train_initial", lambda *args: info)
+    monkeypatch.setattr(ck, "save_checkpoint", lambda path, state, meta, overwrite=False: meta)
+    monkeypatch.setattr(ck, "load_checkpoint", lambda path, cache=None: (Learner(), {}))
+
+    assert ck.create_v0(CONFIG, 0, tmp_path / "out")["torch_num_threads"] == 7
+
+
 # ---------------------------------------------------------------- cần torch
 def fake_encoder(texts):
     seeds = [int(hashlib.sha1(t.encode("utf-8")).hexdigest()[:8], 16) for t in texts]
@@ -185,6 +226,7 @@ def test_v0_equals_runner_initialisation_and_reloads(project, tmp_path):
     assert loaded == meta == ck.read_meta(out)
     assert meta["f1_dev"] == pytest.approx(f1)
     assert meta["batch_epochs"] == 5 and meta["n_init"] == 60
+    assert meta["torch_num_threads"] == ck.torch_num_threads() >= 1
     post = ck.synthetic_post()  # ngoài cache
     reference.encoder = fake_encoder  # runner không có encoder; gắn sau khi học để so trên cùng tin
     np.testing.assert_array_equal(learner.predict_proba([post]), reference.predict_proba([post]))
@@ -212,6 +254,14 @@ def test_create_rejects_cache_that_differs_from_manifest(project, tmp_path, monk
     with pytest.raises(ck.CheckpointError, match="npy_sha256"):
         ck.create_v0(CONFIG, 0, out)
     assert not out.exists()
+
+
+def test_checkpoint_without_thread_count_still_loads(project, tmp_path):
+    out = tmp_path / "v0"
+    ck.create_v0(CONFIG, 0, out)
+    edit_meta(out, torch_num_threads=None)  # như meta.json của checkpoint cũ
+    _, meta = ck.load_checkpoint(out, encoder=fake_encoder)
+    assert "torch_num_threads" not in meta
 
 
 def test_load_errors(project, tmp_path):
