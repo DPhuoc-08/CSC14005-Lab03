@@ -25,6 +25,8 @@ HEADINGS = ["Abstract", "Introduction", "Related Work", "Proposed", "Experimenta
             "Results and Discussion", "Conclusion", "References"]
 FORBIDDEN_SUFFIXES = (".parquet", ".csv")
 ALLOWED_CSV = "code/reports/registry.csv"
+# bảng đếm lỗi của §V-D (#26): chỉ số tổng hợp, không có văn bản tin hay ID; đúng thư mục này, đúng tiền tố errors_
+ERRORS_CSV = re.compile(r"^code/reports/tables/errors_[^/]+\.csv$")
 LINK_SUFFIXES = (".txt", ".md", ".url", ".html")
 TEXT_SUFFIXES = (".md", ".txt", ".py", ".yaml", ".yml", ".json", ".toml", ".cfg", ".ini", ".ipynb",
                  ".tex", ".html", ".rst", ".url", ".sh")
@@ -87,13 +89,13 @@ def check_forbidden(names: list[str]) -> dict:
         low = n.lower()
         if low.endswith((".parquet",) + FORBIDDEN_WEIGHT_SUFFIXES) or any(d in parts for d in FORBIDDEN_DIRS):
             bad.append(n)
-        elif low.endswith(".csv") and n != ALLOWED_CSV:
+        elif low.endswith(".csv") and n != ALLOWED_CSV and not ERRORS_CSV.match(n):
             bad.append(n)
     if bad:
         shown = ", ".join(bad[:10]) + (f" (+{len(bad) - 10} more)" if len(bad) > 10 else "")
         return result("forbidden_files", "FAIL", shown)
     return result("forbidden_files", "PASS", "no *.parquet, model weights (*.pt, *.bin, *.safetensors), cache/, "
-                  "checkpoints/, app_state/, examples_local/, or *.csv (except code/reports/registry.csv)")
+                  "checkpoints/, app_state/, examples_local/, or *.csv (except code/reports/registry.csv and code/reports/tables/errors_*.csv)")
 
 
 def probe_duration(video: Path) -> float | None:
