@@ -395,3 +395,16 @@ def test_check_numbers_is_sign_sensitive(tmp_path):
     make_pdf(tmp_path / "r.pdf", ["Difference -0.0123 and CI [-3.1, 0.4].", "Wrong sign 0.0123 here and -0.4 too."])
     res = check_numbers.check(tmp_path / "r.pdf", tmp_path / "facts.yaml", None)
     assert [u["text"] for u in res["unsourced"]] == ["0.0123", "-0.4"]
+
+
+def test_check_numbers_reads_thousands_and_skips_arxiv(tmp_path):
+    facts = {"_meta": {}, "virecax.c1_time.dev.train_sec_offline": {"mean": 1429.4991, "std": 3.2, "n_seeds": 3}}
+    (tmp_path / "facts.yaml").write_text(yaml.safe_dump(facts), encoding="utf-8")
+    make_pdf(tmp_path / "r.pdf", [
+        "Retraining takes 1,429.50 s on the CPU.",                # đúng, đọc nguyên số có dấu phẩy
+        "Another run took 1,214.98 s.",                            # sai: phải báo cả số, không cắt còn 214.98
+        "Sanh et al., arXiv preprint arXiv:1910.01108, 2019.",     # mã arXiv bỏ qua
+        "Values 0.0123,0.0456 with no space.",                     # hai số liệu riêng, không phải hàng nghìn
+    ])
+    res = check_numbers.check(tmp_path / "r.pdf", tmp_path / "facts.yaml", None)
+    assert [u["text"] for u in res["unsourced"]] == ["1,214.98", "0.0123", "0.0456"]

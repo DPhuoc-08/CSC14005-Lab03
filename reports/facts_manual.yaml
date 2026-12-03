@@ -289,3 +289,8 @@ app_c3_virecax_kaggle:
     served_v0_f1_dev: 0.470826
     candidate_train_sec: 4.828
   source: "reports/app_e2e_c3.json: fixture run and startup timing on commit d3b5781, Kaggle CPU kernel, Intel Xeon @ 2.20GHz, 2026-12-03 (issue #69)"
+distilbert_truncated_frac:
+  value:
+    virecax: {train: 0.176603, dev: 0.160996, test: 0.162106}
+    emscad: {train: 0.704516, dev: 0.705413, test: 0.692593}
+  source: "manifests/cache_virecax_distilbert.json and manifests/cache_emscad_distilbert.json, field truncated_frac: share of postings per split whose tokenised text (special tokens included) exceeds 512 tokens and is cut (src/lab03/embed.py:173-176); token counts only, no labels"
