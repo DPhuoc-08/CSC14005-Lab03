@@ -311,3 +311,13 @@ Each contract error code maps to a fixed message.
 For each dev CSV, the script selects the version with the highest logged Macro F1. For test CSVs, it prints every evaluated version. It searches denominators from 10 to 3,000 for the smallest N that makes every accuracy multiplied by N integer within 1e-6. It displays denominators per file and pools them by task and split, then compares the logged scores with Tables 16 and 17. Missing Task 1 S3 rows are shown explicitly.
 
 The script reads no local test labels and trains no model. With `--lstm-check`, it runs a seeded CPU forward pass to show how changing one synthetic input affects another with a two-dimensional LSTM input. The generated report, including this check, is saved in `reports/upstream_evidence.md`.
+
+## Stream batches through the app: `scripts/app_stream_batches.py` (Hiệp, #69)
+
+**Flow.** `main` opens the real backend on an empty state directory and calls `run`: `feed` takes the first three batches of the seed-0 ViReCAX stream and, per batch, calls `score`, `label` for every posting and `maybe_update`. If any candidate was accepted, `run` rolls back to v0. A second call with `--restart` reopens the backend and compares the versions.
+
+**Inputs and outputs.** Inputs are the v0 checkpoint, `data/virecax` (train and dev), the embedding cache and the stream file. The output JSON holds the decision, dev Macro F1 and training time of each update, the version tables and the rollback and restart checks. It holds no posting text; the state directory does and must not be committed.
+
+**Design.** The number of batches is a constant fixed before the run (registry row `L-O5-accepted`). `post_id` is the zero-padded stream position, so the backend, which sorts pending postings by id, trains in stream order. A state that already has updates, or a batch whose size differs from the update threshold, stops the script.
+
+**Training and inference.** The script adds no training code: updates are the backend's `maybe_update`, which uses the same `update_batch` as S2. `recompute` scores dev again with the loaded weights to confirm that rollback and restart restore them.
