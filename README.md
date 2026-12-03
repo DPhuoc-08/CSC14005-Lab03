@@ -277,7 +277,7 @@ The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests o
 
 ## Reproducing the results
 
-Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv`).
+Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv` and `reports/tables/errors_*.csv`).
 
 **What the zip contains (#26, step 2).** Export `code/` from the submission tag. Keep `reports/registry.csv` and the aggregate error-analysis tables `reports/tables/errors_*.csv`. Exclude `runs/`, all PDFs in the code tree, and all other CSVs. The figure sources stay in `code/`.
 
