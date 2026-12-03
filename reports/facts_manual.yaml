@@ -300,3 +300,6 @@ app_e2e_accepted_virecax_kaggle:
     candidate_train_sec: [4.125, 4.025, 4.116]
     v0_f1_dev: 0.470826
   source: "reports/app_e2e_accepted.json: registry row L-O5-accepted, first three batches of streams/virecax_seed0.json through the real app backend, commit 44f6183, Kaggle CPU kernel, Intel Xeon @ 2.20GHz, torch 2.11.0, 2026-12-03 (issue #69); dev only"
+local_python_version:
+  value: 3.12
+  source: "README.md, Data section, ViReCAX original splits: 'Run from the repository root with Python 3.12' and 'uv venv --python 3.12'; a setup requirement quoted in section IV-B, not an experiment result (the Setup block uses the same command)"
