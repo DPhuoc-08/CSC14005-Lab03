@@ -1,0 +1,67 @@
+% Section V-C, "Application Evaluation": paste into sections/05-results-discussion.tex (labels fixed by #23).
+% C1/C2: dev only, from `python -m lab03.eval.report` over runs/. C3: docs/app_e2e_test.md, section 3.
+% Figures: upload reports/figures/c2_virecax_dev.png and c2_emscad_dev.png next to the section (needs graphicx).
+
+\begin{table*}[t]
+\caption{C1 on development data: one S2 update ($E^*=5$) against offline 100\% retraining}
+\label{tab:c1}
+\centering
+\begin{tabular}{lccccc}
+\hline
+Dataset & Offline 100\% (s) & S2 update (s) & Speed-up & Macro F1 diff. [95\% CI] & Accepted updates \
+\hline
+ViReCAX & $1429.50 \pm 3.76$ & $5.26 \pm 0.04$ & $271.62\times$ & $-0.0269$ [$-0.0453$, $-0.0080$] & 5/4/4 of 52 \
+EMSCAD & $1214.98 \pm 343.02$ & $5.25 \pm 0.01$ & $231.32\times$ & $-0.0353$ [$-0.0636$, $-0.0062$] & 6/5/5 of 52 \
+\hline
+\multicolumn{6}{p{0.95\textwidth}}{\footnotesize Mean $\pm$ SD over seeds 0, 1, 2. Times come from the timing runs of one Kaggle CPU session (Intel Xeon @ 2.20GHz, 4 logical CPUs, commit 9d14cdf). The F1 difference (S2 minus offline) uses the original runs, with a paired bootstrap interval; the registered non-inferiority margin is $-0.02$.}
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\caption{C2 on development data: recall of abnormal postings in the top $k$ of the queue}
+\label{tab:c2}
+\centering
+\begin{tabular}{llccc}
+\hline
+Dataset & Top $k$ & Risk order [95\% CI] & Simulated arrival order [95\% CI] & Difference [95\% CI] \
+\hline
+ViReCAX & 10\% & 0.1523 [0.1420, 0.1618] & 0.1106 [0.0963, 0.1255] & 0.0417 [0.0239, 0.0585] \
+ViReCAX & 20\% & 0.2826 [0.2688, 0.2985] & 0.2055 [0.1879, 0.2280] & 0.0771 [0.0507, 0.1009] \
+ViReCAX & 30\% & 0.3961 [0.3782, 0.4153] & 0.3075 [0.2845, 0.3294] & 0.0886 [0.0608, 0.1182] \
+EMSCAD & 10\% & 0.6434 [0.5678, 0.7195] & 0.0814 [0.0263, 0.1429] & 0.5620 [0.4699, 0.6563] \
+EMSCAD & 20\% & 0.8217 [0.7518, 0.8784] & 0.1860 [0.1059, 0.2692] & 0.6357 [0.5211, 0.7377] \
+EMSCAD & 30\% & 0.8837 [0.8349, 0.9310] & 0.3023 [0.1959, 0.3875] & 0.5814 [0.4856, 0.7010] \
+\hline
+\multicolumn{5}{p{0.95\textwidth}}{\footnotesize Model served after the last batch of S2 at $E^*=5$, seeds 0, 1, 2. Risk is $P(\mathrm{WARNING})+P(\mathrm{SEEDING})$ on ViReCAX and $P(\mathrm{FAKE})$ on EMSCAD. Simulated arrival order is the row order of the split, since the data have no posting time.}
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.48\textwidth]{c2_virecax_dev.png}\hfill
+\includegraphics[width=0.48\textwidth]{c2_emscad_dev.png}
+\caption{C2 on development data: recall of abnormal postings in the top $k$ of the queue, risk order and simulated arrival order, with 95\% confidence intervals; the dotted line is random order.}
+\label{fig:c2}
+\end{figure*}
+
+\begin{table}[t]
+\caption{C3: deployment cost of the moderation app}
+\label{tab:c3}
+\centering
+\footnotesize
+\begin{tabular}{p{0.34\columnwidth}p{0.27\columnwidth}p{0.27\columnwidth}}
+\hline
+Quantity & ViReCAX online system & Our app \
+\hline
+Backing services & 4 (ZooKeeper, Kafka, Spark, MongoDB) & 0 \
+Application processes & 3 Python scripts and a browser extension & 1 Python process \
+Installation and start steps & 12 & 4 \
+Backend startup, first process after install (1 run) & not measured & 16.79 s \
+Backend startup, later processes (3 runs) & not measured & 4.89--4.97 s \
+Launch to first \texttt{/config} answer (3 runs) & not measured & 8.84--10.30 s \
+Peak RAM of backend process, one update included (1 run) & not measured & 1780.5 MB \
+Scoring one uncached posting, p50 / p95 (50 postings) & not measured & 459.6 / 496.2 ms \
+\hline
+\multicolumn{3}{p{0.92\columnwidth}}{Commit d3b5781, Kaggle CPU (Intel Xeon @ 2.20GHz), synthetic postings, reference v0 checkpoint. First startup: cold imports, encoder not loaded. Launch runs: model already downloaded and saved app state. Latencies are warm (encoder loaded). The reference system was read from its README and not run. Spark is a local installation without a separate start step.}
+\end{tabular}
+\end{table}
