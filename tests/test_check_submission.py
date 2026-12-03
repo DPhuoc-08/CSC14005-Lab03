@@ -191,6 +191,31 @@ def test_main_survives_corrupt_inputs(tmp_path, no_ffprobe):
     assert statuses["zip_layout"] == statuses["pdf_headings"] == "FAIL"
 
 
+def test_unopenable_zip_still_reports_six_checks(tmp_path, no_ffprobe):
+    z = tmp_path / "[Group07].zip"
+    z.write_bytes(b"not a zip")
+    checks = by_id(cs.run_checks(z, make_pdf(tmp_path / "r.pdf", GOOD_LINES), None, "07"))
+    assert len(checks) == 6
+    assert checks["zip_layout"]["status"] == checks["forbidden_files"]["status"] == checks["pii"]["status"] == "FAIL"
+
+
+def test_corrupt_text_member_fails_without_crash(tmp_path, no_ffprobe):
+    pdf = make_pdf(tmp_path / "r.pdf", GOOD_LINES)
+    marker = "CORRUPT-ME-0000"
+    z = make_zip(tmp_path / "[Group07].zip", extra={"report.pdf": pdf.read_bytes(), "code/notes.txt": marker})
+    data = z.read_bytes()
+    assert data.count(marker.encode()) == 1  # zip lưu không nén, nên sửa byte làm sai CRC
+    z.write_bytes(data.replace(marker.encode(), b"CORRUPT-ME-1111"))
+    checks = by_id(cs.run_checks(z, pdf, None, "07"))
+    assert len(checks) == 6
+    assert checks["zip_layout"]["status"] == checks["pii"]["status"] == "FAIL"
+    assert "code/notes.txt" in checks["zip_layout"]["detail"]
+
+
+@pytest.mark.parametrize("value", ["A", "Lan", "Minh"])
+def test_mask_hides_short_strings_completely(value):
+    assert cs._mask(value) == "*" * len(value)
+
 
 def test_valid_external_pdf_does_not_mask_different_packaged_pdf(tmp_path):
     supplied = make_pdf(tmp_path / "supplied.pdf", GOOD_LINES)
