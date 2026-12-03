@@ -276,3 +276,9 @@ error_analysis_emscad_dev_s2_e5:
     predictions_gt512_tokens: 3714
     errors_gt512_tokens: 130
   source: "EMSCAD dev, S2, E*=5, seeds 0-2 summed (5265 predictions), model served after the last batch: reports/tables/errors_cm_emscad_s2_e5_dev.csv, errors_types_emscad_s2_e5_dev.csv and errors_length_emscad_s2_e5_dev.csv on main (PR #99, issue #31); figure reports/figures/errors_cm_emscad_s2_e5_dev.png"
+
+distilbert_truncated_frac:
+  value:
+    virecax: {train: 0.176603, dev: 0.160996, test: 0.162106}
+    emscad: {train: 0.704516, dev: 0.705413, test: 0.692593}
+  source: "manifests/cache_virecax_distilbert.json and manifests/cache_emscad_distilbert.json, field truncated_frac: share of postings per split whose tokenised text (special tokens included) exceeds 512 tokens and is cut (src/lab03/embed.py:173-176); token counts only, no labels"
