@@ -276,3 +276,16 @@ error_analysis_emscad_dev_s2_e5:
     predictions_gt512_tokens: 3714
     errors_gt512_tokens: 130
   source: "EMSCAD dev, S2, E*=5, seeds 0-2 summed (5265 predictions), model served after the last batch: reports/tables/errors_cm_emscad_s2_e5_dev.csv, errors_types_emscad_s2_e5_dev.csv and errors_length_emscad_s2_e5_dev.csv on main (PR #99, issue #31); figure reports/figures/errors_cm_emscad_s2_e5_dev.png"
+
+app_c3_virecax_laptop:
+  value:
+    backend_startup_cold_sec: 31.57
+    backend_startup_warm_sec: [8.45, 8.391, 8.276]
+    ui_start_sec: [13.819, 13.248, 13.775]
+    peak_rss_mb: 960.8
+    score_p50_ms: 219.8
+    score_p95_ms: 244.6
+    candidate_f1_dev: 0.329085
+    served_v0_f1_dev: 0.470826
+    candidate_train_sec: 2.065
+  source: "reports/app_e2e_c3.json: fixture run and startup timing on commit d3b5781, AMD Ryzen 7 8745H, CPU only, 2026-12-03 (issue #69)"

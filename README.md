@@ -343,10 +343,8 @@ never go into the report. A CSV for "Score many postings" uses the raw field nam
 …; `title` and `body` required) and an optional `post_id`. The 8 demo postings are invented, not taken from
 ViReCAX. Every posting goes through `virecax.build_text`, the template used to build the training data (K5).
 
-*TODO(#67, #69): filled in when the real backend is merged and measured. Do not copy numbers here before then.*
-
 - **Serving configuration:** S2 with the E chosen on dev (`_meta.e_star` in `reports/facts.yaml`).
-- **Requirements:** RAM and startup time as measured in #69 (`docs/app_e2e_test.md`, status `not measured` until then).
+- **Requirements:** measured in #69 on a CPU-only laptop (`docs/app_e2e_test.md`, section 3): peak RAM 960.8 MB including one update, app start about 13 to 14 s once the model is downloaded.
 - **Local only:** the app runs on the user's machine; nothing is uploaded.
 - **Data:** ViReCAX works only with a copy obtained from the authors. The public demo uses synthetic posts in the app's schema; EMSCAD only if the UI and backend support its labels and format.
 - **Test labels:** the app never reads `test_labels.parquet`.

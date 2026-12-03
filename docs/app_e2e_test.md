@@ -31,6 +31,21 @@ Rerunning the preload on the same state changes nothing (same labels give `uncha
 
 **Status on 2026-12-02 (real backend of PR #107 at `56282e0`, checkpoint v0, Kaggle CPU, synthetic postings, `threshold=8`; run by Khang, reported on #107):** step 2 passed (12 out-of-cache postings scored); step 4 observed the **rejected** branch (candidate dev F1 0.3134 against served 0.4708; served version stays v0, v1 listed as rejected); step 7 passed (versions and queue identical after restart, rescoring differs by 0.0). Not yet run on the real model: the 128-label fixture, the accepted branch and rollback (steps 3c, 5 accepted case, 6). These remain for the run with this fixture.
 
+**Status on 2026-12-03 (real backend on `d3b5781`, checkpoint v0, `threshold=128`, synthetic postings, no UI clicks: the fixture calls the same functions as the buttons; device in section 3):**
+
+| Step | Result |
+|---|---|
+| 1 | pass: UI answers `/config`; startup and RAM in section 3 |
+| 2 | pass: 129 synthetic postings scored |
+| 3, 3b | pass: same label gives `unchanged`, changed label gives `replaced`, pending stays 127 |
+| 3c | pass: label 128 (`fixture-127`) started exactly one S2 update |
+| 4 | **rejected** branch: candidate v1 dev Macro F1 0.3291 against served 0.4708, 128 labels, training 2.065 s |
+| 5 | pass: v0 stays served, v1 listed as rejected; rollback to v1 is refused |
+| 6 | **not run**: there is no older accepted version on the real model |
+| 7 | pass: after reopening in a new process, versions and queue ids (51) match the saved state; rescoring differs by at most 2.2e-07 |
+
+The accepted branch and rollback to an older accepted version still have no evidence on the real model.
+
 Allowed data: synthetic posts and EMSCAD public posts; ViReCAX only if the data was obtained from the authors. No test label is read at any step. Dummy-learner results, baseline results (`runs/`) and real-app results are recorded in three separate tables and never mixed.
 
 ## 2. Reproduce C1 and C2 on dev (no app needed)
@@ -44,4 +59,27 @@ The test numbers come only from the single unlock of #16 (ViReCAX) and #19 (EMSC
 
 ## 3. C3 status
 
-`not measured` until the backend (#67) and UI (#68) run. When they do, record: number of services and install steps (from #63), startup time, peak RAM, and p50/p95 scoring latency, each with commit and device. The fixture command measures the backend part in one run: `python -m lab03.app.fixture --checkpoint PATH --through-update --measure 50 --json c3.json` reports `backend_startup_sec` (service creation: checkpoint, cache, dev and state; without building the Gradio page), `c3_scoring` (p50/p95 over 50 new out-of-cache postings scored one by one; the first call includes loading the encoder and is reported separately) and `peak_rss_mb` (Linux and macOS via `resource`, Windows needs `psutil`). Record the commit, device and whether `app_state/` existed before the run. Report C3 as `not measured` in §V-C and §V-F if no run exists by the 09/12 draft.
+**Measured on 2026-12-03**, real backend. Raw output: `reports/app_e2e_c3.json`.
+
+- **Commit:** `d3b5781`. **Device:** AMD Ryzen 7 8745H laptop (16 logical processors, 15.3 GB RAM), Windows 11, CPU only. Fresh worktree and fresh venv: Python 3.12.16, torch 2.15.0+cpu, transformers 4.57.6, Gradio 5.50.0. The shared Kaggle CPU notebook planned on #69 could not be used: the kernels run from the account of the person measuring had no network.
+- **Checkpoint:** v0 built by Khang (Kaggle Dataset `lab03-ckpt-v0`), weights SHA-256 `10161c3a333cf4b9...`, dev Macro F1 0.4708; ViReCAX DistilBERT cache of #28 (the backend checks its SHA-256).
+- **State before the run:** no `app_state/`; `distilbert-base-multilingual-cased` not yet in the Hugging Face cache, so the first uncached posting of the preload downloaded it. No `test_labels.parquet` on the machine. All postings synthetic.
+- **Commands:** `python -m lab03.app.fixture --checkpoint checkpoints/virecax-distilbert-cnn-s0 --through-update --measure 50 --json e2e.json`, then a second process that reopens the backend (restart check), then `python -m lab03.app.ui --checkpoint checkpoints/virecax-distilbert-cnn-s0 --port 7861` timed from launch to the first answered `/config`.
+
+| C3 quantity | Value | Samples and cache state |
+|---|---|---|
+| Backend startup, first process in the fresh venv | 31.57 s | 1 run, cold imports; encoder not loaded yet |
+| Backend startup, later processes | 8.28 to 8.45 s | 3 runs |
+| App launch to first answered `/config` | 13.25 to 13.82 s | 3 runs, model already downloaded, `app_state/` from the fixture run |
+| Peak RAM of the fixture process (includes one S2 update) | 960.8 MB | 1 run |
+| Scoring one posting outside the cache, p50 / p95 | 219.8 ms / 244.6 ms | 50 synthetic postings; encoder already loaded by the preload, so these are warm latencies (the `note` field of the JSON about lazy loading does not apply to this run) |
+
+**Services and installation steps** (descriptive; from a machine with Python to scoring, feedback and online update; getting the data is outside the count on both sides). Reference: [`system/README.md` of ViReCAX at `223137a`](https://github.com/quocnguyenx43/ViReCAX/blob/223137a6b13872888dac335bd8d2611be48fdeb6/system/README.md), read and not executed.
+
+| | ViReCAX online system | Our app |
+|---|---|---|
+| Backing services | 4: ZooKeeper, Kafka, Spark, MongoDB | 0 |
+| Application processes | 3 Python scripts (`client_handler.py`, `predict.py`, `online_learning_*.py`) and a Chrome extension | 1 Python process |
+| Installation and start steps | 12: install and configure Kafka; install Spark and set its variables; install MongoDB; `pip install`; start ZooKeeper; start Kafka; create the topics; create the database and collections; load the version 1 results and rename the weights; load the extension; run the two processors; run the online learner | 4: `pip install`; put data and cache in place; build or copy the v0 checkpoint; launch the app |
+
+The grouping into steps is ours; the table makes no claim that our app is faster than the reference system, which was not run.
