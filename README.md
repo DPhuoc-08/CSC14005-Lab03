@@ -247,7 +247,13 @@ docs/code_walkthrough.md
 
 ## Data preparation and embedding cache
 
-Prepare the splits as described in the **Data** section above (ViReCAX: `python -m lab03.data.virecax --raw-dir <authorized copy>`; EMSCAD: `python -m lab03.data.emscad --raw-path data/raw_emscad/fake_job_postings.csv`), then build the streams and the embedding cache:
+Prepare the splits as described in the **Data** section above (ViReCAX: `python -m lab03.data.virecax --raw-dir <authorized copy>`; EMSCAD: `python -m lab03.data.emscad --raw-path data/raw_emscad/fake_job_postings.csv`), then build the streams and the embedding cache. These commands overwrite `manifests/<ds>.json`. If you work from the submission zip (`code/` has no `.git`), copy the two original manifests aside first, from inside `code/`; you need them to run the report (see **Reproducing the results**):
+
+```bash
+mkdir -p ../manifests-orig
+cp manifests/virecax.json manifests/emscad.json ../manifests-orig/
+```
+
 
 ```bash
 # 20% initial set + 52 batches of 128, seeds 0, 1, 2 (writes streams/<ds>_seed<k>.json):
@@ -258,7 +264,7 @@ python -m lab03.embed --dataset virecax --backbone distilbert-base-multilingual-
 python -m lab03.embed --dataset emscad  --backbone distilbert-base-multilingual-cased --out cache/
 ```
 
-The cache is large and is not in the repository or the submission zip. Either download the private Kaggle Dataset (*TODO link*) into `cache/`, or recompute it with the commands above (`requirements-gpu.txt`).
+The cache is large and is not in the repository or the submission zip. Either download `cache/` from the team's private Kaggle Dataset [`dphuoc08/lab03-data`](https://www.kaggle.com/datasets/dphuoc08/lab03-data) (access is granted by the team; it also holds the prepared `data/`), or recompute it with the commands above (`requirements-gpu.txt`). A downloaded cache must match `npy_sha256` in `manifests/cache_<ds>_<backbone>.json`.
 
 ## Run one experiment
 
@@ -295,7 +301,7 @@ git archive --format=tar --prefix=code/ "$ref" -- . "${excludes[@]}"
 
 Run this block with Bash. The eight error-analysis CSVs contain aggregate counts cited in Section V-D. Run `scripts/check_submission.py` on the final zip. Regenerate the remaining tables with `lab03.eval.report` and `lab03.eval.errors`.
 
-**Where to get `runs/`.** The final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The team copy is in the Kaggle Dataset `lab03-data`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
+**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The team copy is in the Kaggle Dataset `lab03-data`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
 
 **Other inputs of `lab03.eval.report`.**
 
@@ -303,6 +309,43 @@ Run this block with Bash. The eight error-analysis CSVs contain aggregate counts
 - Dev labels: `data/<ds>/dev.parquet`, produced by the data preparation in the **Data** section (ViReCAX needs the authorized copy).
 - `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` once #16 adds them (committed, not generated).
 - Test labels `data/<ds>/test_labels.parquet` are read only by the unlock step below.
+
+**If you prepared the data yourself, restore the committed manifests.** The preparation commands rewrite `manifests/<ds>.json` (at least `lab_commit`), so its hash no longer matches the one recorded in the runs and the report refuses them. Restore the original manifests in one of two ways.
+
+In a clone of the GitHub repository:
+
+```bash
+git restore manifests/virecax.json manifests/emscad.json
+```
+
+In `code/` from the submission zip (`git restore` does not work there, there is no `.git`), from inside `code/`, copy back the files you saved before preparing the data:
+
+```bash
+cp ../manifests-orig/virecax.json ../manifests-orig/emscad.json manifests/
+```
+
+If you did not save them, extract `code/manifests/virecax.json` and `code/manifests/emscad.json` from the submission zip again and put them in `code/manifests/`.
+
+Then check your files against the restored manifests:
+
+```bash
+python - <<'PY'
+import hashlib, json, pathlib
+for ds in ("virecax", "emscad"):
+    files = json.loads(pathlib.Path(f"manifests/{ds}.json").read_text(encoding="utf-8"))["files"]
+    for name, meta in files.items():
+        if not name.startswith(("data/", "streams/")) or "test_labels" in name:
+            continue
+        path = pathlib.Path(name)
+        if not path.exists():
+            print("MISSING", name)
+            continue
+        same = hashlib.sha256(path.read_bytes()).hexdigest() == meta["sha256"]
+        print("OK     " if same else "DIFF   ", name)
+PY
+```
+
+Every line of a dataset you report on must say `OK`. `DIFF` means your file is not the one the runs used (another source file, row order or library version): do not report from it.
 
 **Default command (dev only, no test labels):**
 
