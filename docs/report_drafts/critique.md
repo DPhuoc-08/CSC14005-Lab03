@@ -6,7 +6,7 @@ Draft ready to paste into Prism. Paper = Nguyen et al. (2026), Neural Comput. Ap
 
 ## V-E. Critical Analysis
 
-**Results and strengths.** Offline, DistilBERT-CNN reaches 56.32 Macro F1 on Task 1 (Table 12, p. 18), close to ViSoBERT-LSTM (56.80). Online, its best row is S3 with one epoch at 52.62 (Table 16, p. 20), below its own offline 20% row (53.64). The strategies are simple, and the released code and per-version logs made every check below possible.
+**Results and strengths.** Offline, DistilBERT-CNN reaches 56.32 Macro F1 on Task 1 (Table 12, p. 18), close to ViSoBERT-LSTM (56.80). Online, its best row is S3 with one epoch at 52.62 (Table 16, p. 20), below its own offline 20% row (53.64). The strategies are simple, and the released code and per-version logs enabled most checks below; the 52.62 row has no released log.
 
 **(a) Epoch choice.** Table 16 lists E = 1 and E = 5 for every strategy. Versions are picked on dev (D10), but the text highlights "52.62% with just one epoch of training under Strategy 3" (p. 19), comparing epoch settings on test scores. We choose E on dev.
 
@@ -14,7 +14,7 @@ Draft ready to paste into Prism. Paper = Nguyen et al. (2026), Neural Comput. Ap
 
 **(c) The offline 20% row.** Its accuracy, precision and recall (56.14 / 58.98 / 53.90, Table 16) are identical to the offline 100% row of Table 12 (p. 18), while F1 differs (53.64 vs 56.32) (D16). Models trained on 20% and 100% of the data are unlikely to match on three metrics, so one row is probably copied. Our version 0 scores `[TODO offline20]`.
 
-**(d) Table 17.** Its DistilBERT-CNN rows for S1–S3 repeat the Task 1 rows of Table 16 exactly (p. 20). The released Task 2 logs give F1 27.92 / 28.41 (S1, E = 1 / 5), 28.54 / 26.52 (S2) and 37.57 / 30.68 (S3). None beats the Task 2 offline row (38.55), so the claim that online beats offline on Task 2 (pp. 19–20) is unsupported for DistilBERT-CNN. The online ACSA evaluation is also computed only on the final shuffled batch of 14 test postings, because the loader uses `shuffle=True` and `predictions` is overwritten after every batch (`model_2n.py:378–396, 665–710`, D13).
+**(d) Table 17.** Its DistilBERT-CNN rows for S1–S3 repeat the Task 1 rows of Table 16 exactly (p. 20). The released Task 2 logs give F1 27.92 / 28.41 (S1, E = 1 / 5), 28.54 / 26.52 (S2) and 37.57 / 30.68 (S3). None exceeds the Task 2 offline row (38.55), and each is scored on only the final shuffled batch of 14 test postings, because the loader uses `shuffle=True` and `predictions` is overwritten after every batch (`model_2n.py:378–396, 665–710`, D13). These logs cannot support the claim that online beats offline on Task 2 (pp. 19–20).
 
 **(e) Input template.** The stream is formatted by `experiments/utils.py:31-87`, while the initial model was trained on `create_X` text (D11). This mismatch may depress all online rows; we have not isolated the effect, so it stays inconclusive. We use one template (K5).
 
