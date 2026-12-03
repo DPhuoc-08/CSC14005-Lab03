@@ -1,0 +1,3 @@
+# ViSoBERT-LSTM runs (#30, L-E5)
+
+The 18 runs (`configs/virecax/visobert_{s1,s2,s3}_e{1,5}.yaml`, seeds 0-2) were made on Kaggle CPU at commit `8ff4b53` with `python -m lab03.run`, from `cache/virecax_visobert.npy` (checked against `npy_sha256` in `manifests/cache_virecax_visobert.json`). `learner: visobert-lstm` in the config maps to `head="lstm"` (`run.py:make_learner`). These runs are not part of the claims C1/C2 or of the choice of E*: `app_claims._registered_groups` keeps DistilBERT-CNN only. Only dev numbers exist until test labels are applied to these runs by the team's unlock procedure.
