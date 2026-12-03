@@ -46,6 +46,8 @@ Rerunning the preload on the same state changes nothing (same labels give `uncha
 
 The accepted branch and rollback to an older accepted version still have no evidence on the real model.
 
+**Reference v0 checkpoint (#69, 2026-12-03):** use Khang's v0 (Kaggle Dataset `lab03-ckpt-v0`, weights SHA-256 `10161c3a333cf4b9...`, dev Macro F1 0.4708); a v0 rebuilt elsewhere can have a different dev Macro F1. On one Kaggle CPU (Xeon 2.20GHz, commit `d3b5781`, seed 0, same cache), torch 2.11.0 and 2.15.0 built identical weights at 2 threads (0.4708) and at 4 threads (0.4359), while changing the thread count changed the result (1 thread, torch 2.15.0: 0.4498); see registry rows `L-O2b-torch69` and `L-O2b-threads69` (private kernel `trndykhng/lab03-torch-69`, versions 2 and 3). The rebuild that gave 0.4067 (torch 2.15.0, i5-14400F, 4 threads) was not reproduced, so the cause of that exact value is not established.
+
 Allowed data: synthetic posts and EMSCAD public posts; ViReCAX only if the data was obtained from the authors. No test label is read at any step. Dummy-learner results, baseline results (`runs/`) and real-app results are recorded in three separate tables and never mixed.
 
 ## 2. Reproduce C1 and C2 on dev (no app needed)
