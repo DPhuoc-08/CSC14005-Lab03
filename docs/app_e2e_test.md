@@ -48,6 +48,18 @@ The accepted branch and rollback to an older accepted version still have no evid
 
 Allowed data: synthetic posts and EMSCAD public posts; ViReCAX only if the data was obtained from the authors. No test label is read at any step. Dummy-learner results, baseline results (`runs/`) and real-app results are recorded in three separate tables and never mixed.
 
+### Accepted branch and rollback on the real model (registry row `L-O5-accepted`)
+
+Run on 2026-12-03 after the row was committed: Kaggle CPU kernel (private, `hippquang/lab03-o5-accepted` version 1), commit `44f6183`, Intel(R) Xeon(R) CPU @ 2.20GHz, 4 logical CPUs, 2 torch threads, Python 3.13.18, torch 2.11.0+cpu; reference v0 checkpoint; dev only, no test labels attached. `scripts/app_stream_batches.py` sent batches 1 to 3 of `streams/virecax_seed0.json` (128 train postings each, stream labels, `post_id` = stream position) through `score`, `label` and `maybe_update` of the real backend in one process. Raw output (numbers only): `reports/app_e2e_accepted.json`. This run supersedes the earlier note that the accepted branch and rollback had no evidence on the real model.
+
+| Update | Decision | Candidate dev Macro F1 | Served dev Macro F1 before |
+|---|---|---|---|
+| batch 1 (v1) | rejected | 0.4342 | 0.4708 |
+| batch 2 (v2) | rejected | 0.3914 | 0.4708 |
+| batch 3 (v3) | **accepted** | 0.4920 | 0.4708 |
+
+Rollback in the same process from v3 to v0 (an older accepted version): the dev Macro F1 recomputed with the restored weights is 0.4708, equal to the logged v0 value. A new process then showed the same version table, v0 served, and the same recomputed F1 (steps 5 accepted case, 6 and 7). The offline runner `virecax-s2-s0-4e290987` also rejects batches 1 and 2 and accepts batch 3; its candidate values differ (0.4382, 0.4080, 0.4919). The app starts with a new Adam optimizer and a new minibatch order; we did not isolate which accounts for the difference. Scope: one seed, three batches, real train postings, no UI clicks; the video keeps the synthetic fixture.
+
 ## 2. Reproduce C1 and C2 on dev (no app needed)
 
 ```bash

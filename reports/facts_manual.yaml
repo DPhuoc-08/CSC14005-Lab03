@@ -294,3 +294,9 @@ distilbert_truncated_frac:
     virecax: {train: 0.176603, dev: 0.160996, test: 0.162106}
     emscad: {train: 0.704516, dev: 0.705413, test: 0.692593}
   source: "manifests/cache_virecax_distilbert.json and manifests/cache_emscad_distilbert.json, field truncated_frac: share of postings per split whose tokenised text (special tokens included) exceeds 512 tokens and is cut (src/lab03/embed.py:173-176); token counts only, no labels"
+app_e2e_accepted_virecax_kaggle:
+  value:
+    candidate_f1_dev: [0.434204, 0.391384, 0.491987]
+    candidate_train_sec: [4.125, 4.025, 4.116]
+    v0_f1_dev: 0.470826
+  source: "reports/app_e2e_accepted.json: registry row L-O5-accepted, first three batches of streams/virecax_seed0.json through the real app backend, commit 44f6183, Kaggle CPU kernel, Intel Xeon @ 2.20GHz, torch 2.11.0, 2026-12-03 (issue #69); dev only"
