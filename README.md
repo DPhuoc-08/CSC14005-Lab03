@@ -390,7 +390,7 @@ confirm or correct labels in risk order, and let every batch of 128 new labels t
 served only if its dev Macro F1 is strictly higher. The Versions tab lists versions and rolls back manually.
 
 ```bash
-pip install -r requirements.txt -r requirements-app.txt
+uv pip install -r requirements.txt -r requirements-app.txt
 python -m lab03.app.ui --fake --threshold 4          # fake backend (#66), every page says FAKE BACKEND
 python -m lab03.app.ui --checkpoint PATH             # real backend (#67) with the v0 checkpoint (#73)
 ```
