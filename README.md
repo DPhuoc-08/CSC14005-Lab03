@@ -39,7 +39,7 @@ Both ViReCAX and EMSCAD preparation pipelines are implemented below.
 
 ### ViReCAX original splits (issue #3)
 
-Run from the repository root with Python 3.12:
+Run from the repository root with Python 3.12. Skip the first two commands if you already did **Setup** (`uv venv` fails when `.venv` exists):
 
 ```bash
 uv venv --python 3.12 .venv
@@ -311,7 +311,7 @@ git archive --format=tar --prefix=code/ "$ref" -- . "${excludes[@]}"
 
 Run this block with Bash. The 16 error-analysis CSVs (8 dev, 8 test) contain aggregate counts cited in Section V-D. Run `scripts/check_submission.py` on the final zip. The other dev tables are regenerated with `lab03.eval.report` and `lab03.eval.errors`. The tag `v1.0-submit` is created at the code freeze; to try the block before that, set `ref=HEAD`.
 
-**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The Kaggle Dataset `lab03-data` holds `data/` and `cache/` only, not `runs/`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
+**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). Unpack the compressed `runs/` file at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use. The Kaggle Dataset `lab03-data` holds `data/` and `cache/` only, not `runs/`.
 
 **Other inputs of `lab03.eval.report`.**
 
@@ -367,7 +367,7 @@ python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --vide
 
 ### Test unlock (internal team procedure, already run)
 
-Reproducing from the submission does **not** include this step. The team ran it once per dataset (EMSCAD in PR #125 for #19, ViReCAX in PR #129 for #16); `reports/test_unlock.log` records both, and the published test results come from those runs. Because the log already has a line for each dataset, the commands below are refused without `--reason`, and every new unlock is appended to the log. They are listed for the record:
+Reproducing from the submission does **not** include this step. The team ran it once per dataset (EMSCAD in PR #125 for #19, ViReCAX in PR #129 for #16); `reports/test_unlock.log` records both, and the published test results come from those runs. Because the log already has a line for each dataset, the commands below are refused without `--reason`, and every new unlock is appended to the log. They are listed for the record. On current `main` the ViReCAX command would also score the 18 ViSoBERT-LSTM runs added by #128; the published test tables correspond to the runs listed in `reports/test_unlock.log`.
 
 ```bash
 python -m lab03.eval.report --unlock-test --dataset emscad     # run once, PR #125 (#19)
