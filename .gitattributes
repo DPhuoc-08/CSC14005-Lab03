@@ -1,0 +1,2 @@
+# Run metadata and packaging checks compare manifest bytes against SHA-256 digests.
+manifests/*.json text eol=lf
