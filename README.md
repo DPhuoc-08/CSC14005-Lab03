@@ -361,7 +361,7 @@ Every line of a dataset you report on must say `OK`. `DIFF` means your file is n
 
 ```bash
 python -m lab03.eval.report                                    # dev tables, figures, reports/facts.yaml
-python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --out numbers.json
+python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --manual reports/facts_manual.yaml --out numbers.json
 python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --video demo.mp4 --group-id NN --out check.json
 ```
 
@@ -378,12 +378,12 @@ python -m lab03.eval.report --unlock-test --dataset virecax    # run once, PR #1
 | Main table (offline 20%, offline 100%, S1-S3 x E) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
 | Paired-bootstrap differences | same command; pairs from `reports/comparisons.yaml` | `reports/tables/<ds>_<split>_comparisons.{csv,md}` |
 | Oracle gap | same command | `reports/tables/diag_<ds>_<split>.{csv,md}` |
-| Table 16 reproduction | same command after the ViReCAX unlock; paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.{csv,md}` |
+| Table 16 reproduction | published test table from the ViReCAX unlock in PR #129 (the default command does not rewrite it); paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.md` (the CSV copy is in a clone of the repository) |
 | F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
 | Claim C1: update time and Macro F1, S2 at E* vs offline 100% | same command (E* chosen on dev; needs the S2 and offline 100% runs) | `reports/tables/c1_<ds>_<split>.{csv,md}` |
 | Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs simulated arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
 | Error analysis: confusion matrices, error types, length groups, masked examples | `python -m lab03.eval.errors --dataset <ds> --config s2@E* --split dev` | `reports/tables/errors_*`, `reports/figures/errors_cm_*.png`; examples stay in `reports/examples_local/` (not packaged) |
-| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` | reported as `not measured` until the app runs |
+| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand with the real backend on 2026-12-03 (#69); method and tables in section 3 of `docs/app_e2e_test.md` | `reports/app_e2e_c3.json`, section 3 of `docs/app_e2e_test.md` |
 | Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
 
 The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables are written only by the unlock step: the default command does not write or recompute them (a clone already has the committed ones; the zip keeps their Markdown copies, the error-analysis CSVs and the numbers in `reports/facts.yaml`).
