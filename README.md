@@ -391,7 +391,22 @@ The one-command rows assume the base evaluation from #5, the final-table code fr
 
 ### Seeds, hardware, run time
 
-Seeds 0, 1, 2 for every configuration. *TODO: hardware (GPU model, CPU, RAM) and wall-clock time per configuration, taken from `runs/*/meta.yaml` after the final runs.*
+Seeds 0, 1, 2 for every configuration.
+
+**Hardware.** All 75 non-dummy runs trained on CPU on Linux x86_64 with Python 3.13.18 and torch 2.11.0+cpu (`runs/*/meta.yaml`). Where `meta.yaml` records the processor, it is an Intel Xeon @ 2.20GHz with 4 CPUs; the other runs do not record it. RAM is not recorded. These times do not include computing the embedding cache (the GPU step in **Data preparation and embedding cache**).
+
+**Training time per run**, in minutes: the sum of `train_sec` over all rows of `versions.csv`, mean over the 3 seeds (evaluation and data loading are not included).
+
+| Configuration (`runs/`) | ViReCAX E=1 | ViReCAX E=5 | EMSCAD E=1 | EMSCAD E=5 |
+|---|---|---|---|---|
+| S1, DistilBERT-CNN | 5.6 | 9.3 | 5.2 | 8.0 |
+| S2, DistilBERT-CNN | 5.5 | 9.0 | 5.4 | 8.4 |
+| S3, DistilBERT-CNN | 6.3 | 12.8 | 7.4 | 13.8 |
+| S1, ViSoBERT-LSTM | 0.3 | 0.4 | - | - |
+| S2, ViSoBERT-LSTM | 0.2 | 0.4 | - | - |
+| S3, ViSoBERT-LSTM | 0.3 | 0.6 | - | - |
+
+Offline 100% (one training run, no E column): 17.4 (ViReCAX) and 15.3 (EMSCAD). The separate timing runs used for claim C1 are listed in the C1 tables, not here.
 
 ## Run the app
 
