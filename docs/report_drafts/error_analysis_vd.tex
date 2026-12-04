@@ -1,37 +1,32 @@
-% §V-D Error Analysis (issue #31 for #23). DRAFT, dev numbers, not pasted into Prism.
-% Replaces the stubs fig:confusion and tab:examples in sections/05-results-discussion.tex (keep their labels).
+% §V-D Error Analysis (issue #31 for #23). Test numbers (PR #129); examples stay on development data.
 % Limit: 400 words of prose, headings and captions excluded.
-% Sources of the numbers (dev, S2 with E*=5, seeds 0-2 summed, model served after the last batch):
-%   ViReCAX: reports/tables/errors_{cm,cm_norm,types,length}_virecax_s2_e5_dev.csv (on main)
-%   EMSCAD:  reports/tables/errors_{cm,cm_norm,types,length}_emscad_s2_e5_dev.csv (on main)
-% Figures to upload to Prism: reports/figures/errors_cm_virecax_s2_e5_dev.png and
-%   reports/figures/errors_cm_emscad_s2_e5_dev.png (on main). The names below assume they are uploaded as
-%   errors_cm_virecax.png and errors_cm_emscad.png.
-% Needs only graphicx and tabular; no new package. Every number is in reports/facts_manual.yaml
-%   (error_analysis_virecax_dev_s2_e5, error_analysis_emscad_dev_s2_e5). \cite{nguyen2026virecax} exists in references.bib.
-% Examples: TODO(#31). No post text is included here.
+% Sources: reports/tables/errors_{cm,cm_norm,types,length}_{virecax,emscad}_s2_e5_test.csv; every number is in
+%   reports/facts_manual.yaml (error_analysis_virecax_test_s2_e5, error_analysis_emscad_test_s2_e5).
+% Figures: upload reports/figures/errors_cm_{virecax,emscad}_s2_e5_test.png to Prism as errors_cm_{virecax,emscad}_test.png.
+% tab:examples below holds the four EMSCAD rows only. The four ViReCAX rows exist on Prism only (ViReCAX text is not
+%   committed): when pasting, keep the table that is already on Prism.
 
 \subsection{Error Analysis}\label{sec:res-error}
 
-\textbf{Setting.} We analyse development-set errors of S2 with $E^\ast=5$. The confusion matrices of seeds 0, 1 and 2 are summed, each seed using the model served after the last batch. This gives 3,615 predictions on ViReCAX (1,205 posts $\times$ 3) and 5,265 on EMSCAD (1,755 $\times$ 3). Development data also select $E^\ast$ and the served version, so the figures are descriptive. Test labels are not used. ViReCAX and EMSCAD differ in language, number of classes and label balance, so we do not compare them directly.
+\textbf{Setting.} We analyse test-set errors of S2 with $E^\ast=5$. The confusion matrices of seeds 0, 1 and 2 are summed, each seed using the model served after the last batch. This gives 7,236 predictions on ViReCAX (2,412 posts $\times$ 3) and 10,530 on EMSCAD (3,510 $\times$ 3). $E^\ast$ and the served version were selected on development data; the test counts are descriptive. ViReCAX and EMSCAD differ in language, number of classes and label balance, so we do not compare them directly.
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.48\textwidth]{errors_cm_virecax.png}\hfill
-\includegraphics[width=0.48\textwidth]{errors_cm_emscad.png}
-\caption{Development confusion matrices of S2 ($E^\ast=5$), seeds 0--2 summed. Left: ViReCAX. Right: EMSCAD. Rows are true labels.}
+\includegraphics[width=0.48\textwidth]{errors_cm_virecax_test.png}\hfill
+\includegraphics[width=0.48\textwidth]{errors_cm_emscad_test.png}
+\caption{Test confusion matrices of S2 ($E^\ast=5$), seeds 0--2 summed. Left: ViReCAX. Right: EMSCAD. Rows are true labels.}
 \label{fig:confusion}
 \end{figure*}
 
-\textbf{ViReCAX.} Of 3,615 predictions, 1,828 are wrong (Fig.~\ref{fig:confusion}, Table~\ref{tab:errtypes}). Recall is 56.84\% for CLEAN, 45.69\% for WARNING and 41.83\% for SEEDING. The largest group is abnormal posts predicted as CLEAN: 741 errors, 40.54\% of all errors, and 35.49\% of the 2,088 predictions for true abnormal posts. Confusions between SEEDING and WARNING add 428 errors (23.41\%). Posts within 512 tokens have an error rate of 50.28\% and truncated posts 52.06\%; we did not test whether this gap is more than chance.
+\textbf{ViReCAX.} Of 7,236 predictions, 3,626 are wrong (Fig.~\ref{fig:confusion}, Table~\ref{tab:errtypes}). Recall is 60.10\% for CLEAN, 44.61\% for WARNING and 39.35\% for SEEDING. The largest group is abnormal posts predicted as CLEAN: 1,549 errors, 42.72\% of all errors, and 37.23\% of the 4,161 predictions for true abnormal posts. Confusions between SEEDING and WARNING add 850 errors (23.44\%). Posts within 512 tokens have an error rate of 49.69\% and truncated posts 52.26\%; we did not test whether this gap is more than chance.
 
-\textbf{EMSCAD.} Of 5,265 predictions, 239 are wrong, mostly missed fraud: 139 FAKE$\to$REAL errors (53.88\% of the true FAKE posts, 258 predictions) against 100 REAL$\to$FAKE errors (2.00\% of the true REAL posts, 5,007 predictions). FAKE is 4.90\% of development posts. Truncated posts are the majority (1,238 of 1,755 posts) and have the lower error rate (3.50\% against 7.03\% within 512 tokens).
+\textbf{EMSCAD.} Of 10,530 predictions, 470 are wrong, with more missed fraud than false alarms: 254 FAKE$\to$REAL errors (49.51\% of the true FAKE posts, 513 predictions) against 216 REAL$\to$FAKE errors (2.16\% of the true REAL posts, 10,017 predictions). FAKE is 4.87\% of test posts. Truncated posts are the majority (2,431 of 3,510 posts) and have the lower error rate (3.22\% against 7.26\% within 512 tokens).
 
 \textbf{Possible causes.} These are hypotheses that we did not test. In ViReCAX, abnormal and clean postings share one template and many fields, and the frozen encoder averages over all 512 positions including padding (D6), which may dilute the signal. In EMSCAD, the rare FAKE class and an unweighted loss may favour REAL. The lower error on long EMSCAD posts may reflect which posts are long rather than an effect of truncation. Checking these would need ablations and confidence intervals that we do not report.
 
 \begin{table}[!t]
 \centering
-\caption{Development errors by type (S2, $E^\ast=5$, seeds 0--2 summed). Rate is the share of the true class.}
+\caption{Test errors by type (S2, $E^\ast=5$, seeds 0--2 summed). Rate is the share of the true class.}
 \label{tab:errtypes}
 \small
 \setlength{\tabcolsep}{3pt}
@@ -39,23 +34,33 @@
 \hline
 Dataset & True $\to$ predicted & Errors & Rate (\%) \\
 \hline
-ViReCAX & CLEAN $\to$ WARNING & 285 & 18.66 \\
-ViReCAX & CLEAN $\to$ SEEDING & 374 & 24.49 \\
-ViReCAX & WARNING $\to$ CLEAN & 375 & 31.73 \\
-ViReCAX & WARNING $\to$ SEEDING & 267 & 22.59 \\
-ViReCAX & SEEDING $\to$ CLEAN & 366 & 40.40 \\
-ViReCAX & SEEDING $\to$ WARNING & 161 & 17.77 \\
-EMSCAD & REAL $\to$ FAKE & 100 & 2.00 \\
-EMSCAD & FAKE $\to$ REAL & 139 & 53.88 \\
+ViReCAX & CLEAN $\to$ WARNING & 555 & 18.05 \\
+ViReCAX & CLEAN $\to$ SEEDING & 672 & 21.85 \\
+ViReCAX & WARNING $\to$ CLEAN & 744 & 31.43 \\
+ViReCAX & WARNING $\to$ SEEDING & 567 & 23.95 \\
+ViReCAX & SEEDING $\to$ CLEAN & 805 & 44.87 \\
+ViReCAX & SEEDING $\to$ WARNING & 283 & 15.77 \\
+EMSCAD & REAL $\to$ FAKE & 216 & 2.16 \\
+EMSCAD & FAKE $\to$ REAL & 254 & 49.51 \\
 \hline
 \end{tabular}
 \end{table}
 
-\textbf{Examples.} Table~\ref{tab:examples} lists TODO(\#31) development posts per dataset, with error type, true and predicted label and a short excerpt. Per error type we take posts misclassified in the most seeds, ranked by the model's confidence in the wrong class, and then choose by hand. Names, addresses and phone numbers are masked by hand.
+\textbf{Examples.} Table~\ref{tab:examples} lists four development posts per dataset, with error type, true and predicted label and a short excerpt; they are not taken from the test split. Per error type we take posts misclassified in the most seeds, ranked by the model's confidence in the wrong class, and then choose by hand. ViReCAX excerpts are shortened English translations. Names, addresses and phone numbers are masked by hand.
 
-\begin{table}[!t]
+\begin{table*}[!t]
 \centering
-\caption{TODO(\#31): Examples (masked excerpts of development posts)}
+\caption{Examples of development errors (S2, $E^\ast=5$): masked excerpts. Names, addresses and phone numbers are masked.}
 \label{tab:examples}
-\fbox{TODO(\#31)}
-\end{table}
+\small
+\begin{tabular}{llllp{0.40\textwidth}}
+\hline
+Dataset & Error type & True & Predicted & Masked excerpt \\
+\hline
+EMSCAD & FAKE $\to$ REAL & FAKE & REAL & ``[company] and [staffing firm] have partnered up in an effort to streamline the hiring process'' \\
+EMSCAD & FAKE $\to$ REAL & FAKE & REAL & ``lead business analyst \ldots{} 6+ months contract in-person interview'' \\
+EMSCAD & REAL $\to$ FAKE & REAL & FAKE & ``[employer] is looking for motivated people to join our team of customer service [staff]'' \\
+EMSCAD & REAL $\to$ FAKE & REAL & FAKE & ``we are currently seeking a part time retail sales associate'' \\
+\hline
+\end{tabular}
+\end{table*}
