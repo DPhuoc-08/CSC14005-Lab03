@@ -48,7 +48,7 @@ The command prints the three class probabilities (`CLEAN`, `WARNING`, `SEEDING`)
 
 **Recording prerequisites on Khang's machine:**
 1. Code on `main` (PR #81 merged).
-2. `pip install -r requirements.txt -r requirements-gpu.txt` (CPU execution is sufficient for `--check`).
+2. `uv pip install -r requirements.txt -r requirements-gpu.txt` (CPU execution is sufficient for `--check`).
 3. Matching `cache/virecax_distilbert.npy` and `.ids.json` (checked by SHA-256 against the checkpoint metadata).
 4. Local `checkpoints/virecax-distilbert-cnn-s0/` (`head.pt` + `meta.json`, built beforehand from `data/virecax/` and excluded from Git; `--check` itself does not read `data/`).
 5. Run once beforehand with network access so DistilBERT is downloaded from Hugging Face before recording.
