@@ -7,7 +7,7 @@
 % Figure: DEV, python docs/report_drafts/v_a_f1_curve.py -> v_a_f1_curve.pdf (upload to Prism).
 
 \subsection{Reproduction}\label{sec:res-repro}
-We rerun the six DistilBERT-CNN configurations of Table~16 of the original paper~\cite{nguyen2026virecax} (S1--S3, $E\in\{1,5\}$) on the released ViReCAX splits, with seeds 0, 1 and 2. Table~\ref{tab:repro} compares test Macro F1. The paper reports one run per cell; we report three-seed means from our implementation.
+We rerun the six DistilBERT-CNN configurations of Table~16 of the original paper~\cite{nguyen2026virecax} (S1--S3, $E\in\{1,5\}$) on the released ViReCAX splits, with seeds 0, 1 and 2. Table~\ref{tab:repro} compares test Macro F1. The paper reports one run per cell; we report three-seed means from our implementation. Both columns are test scores, but they are not directly comparable: we cache the frozen encoder without dropout (K3), use our own field template (K2, K5) and restore the best weights after a rejection (K10).
 
 \begin{table}[!t]
 \caption{ViReCAX \textbf{test} Macro F1 (\%). Paper: Table~16, one run. Ours: mean $\pm$ population SD over seeds 0--2, model served after the last batch; the offline 20\% row is $v_0$, before any batch.}
