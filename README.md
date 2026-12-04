@@ -274,7 +274,7 @@ The cache is large and is not in the repository or the submission zip. Either do
 kaggle datasets download dphuoc08/lab03-data -p . --unzip
 ```
 
- A downloaded cache must match `npy_sha256` in `manifests/cache_<ds>_<backbone>.json`.
+A downloaded cache must match `npy_sha256` in `manifests/cache_<ds>_<backbone>.json`.
 
 ## Run one experiment
 
