@@ -143,6 +143,8 @@ Flow of `python -m lab03.embed --dataset <ds> --backbone <hf_id> --out cache/`:
 
 **Intermediate outputs and predictions.** `snapshot()` returns a CPU copy of the head's `state_dict` for the S2/S3 rollback; `restore()` loads it; `reset_optimizer()` makes a fresh Adam after the initial training. Predictions are the probabilities `RunLogger` saves for dev and test. The `visobert_*.yaml` configs carry an explicit `name` so their rows do not collide with `s1_e1` etc.
 
+**Runs (#30).** See `docs/visobert_lstm_runs.md`.
+
 ## Posts outside the cache: `learners/encoder.py` (Khang, for L-O2a)
 
 The application must score posts that were never embedded. `TransformerLearner(..., encoder=FrozenEncoder.from_manifest())` adds this path; without `encoder` the learner behaves as before and a missing text raises `KeyError`, so experiment runs cannot silently encode on the fly.
