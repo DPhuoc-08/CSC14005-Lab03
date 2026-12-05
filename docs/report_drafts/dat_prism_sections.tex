@@ -32,7 +32,7 @@ Nguyen et al.~\cite{nguyen2026virecax} formulate abnormal Vietnamese job-posting
 
 To simulate production deployment, the authors split the training set into 20\% offline initialization and 80\% streaming batches (128 postings per batch) and compare three incremental update strategies: \textbf{S1} updates on each incoming batch and immediately deploys the new weights; \textbf{S2} evaluates each updated model on the development set and promotes it only if dev performance improves over the best checkpoint; and \textbf{S3} updates on individual incoming batches except at every $M$-th batch (for a predefined factor $M$, illustrated as $M=4$ in the paper and set in upstream \texttt{system/config.yaml:46}), where it trains on the merged window of all $M$ batches in place of updating on the $M$-th batch alone.
 
-\textbf{Difference from prior work.} Unlike earlier ORF studies (e.g., on EMSCAD) that rely on static offline binary classification without structured rationales, and unlike post-hoc feature attribution (LIME/SHAP), ViReCAX integrates ACSA-style multi-aspect verification with explicit natural-language explanations and evaluates batch online-learning adaptation (S1--S3) under continuous data arrival.
+\textbf{Difference from prior work.} Unlike earlier ORF studies (e.g., on EMSCAD~\cite{vidros2017emscad}) that rely on static offline binary classification without structured rationales, and unlike post-hoc feature attribution (LIME~\cite{ribeiro2016lime}/SHAP~\cite{lundberg2017shap}), ViReCAX integrates ACSA-style multi-aspect verification~\cite{pontiki2016semeval} with explicit natural-language explanations and evaluates batch online-learning adaptation (S1--S3) under continuous data arrival.
 
 % IV-C
 \subsection{EMSCAD}
