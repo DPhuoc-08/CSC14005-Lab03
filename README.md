@@ -10,7 +10,11 @@ Direction: **Option 1, practical application.** We rewrite the stream simulation
 
 ## Setup
 
-Run these commands from the repository root. Set `PYTHONPATH` in each new shell before running the module commands below (PowerShell: `$env:PYTHONPATH = "src"`).
+Run these commands from the repository root. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first (for example `pip install uv`). Set `PYTHONPATH` in each new shell before running the module commands below (PowerShell: `$env:PYTHONPATH = "src"`).
+
+Command blocks are written for Bash. In PowerShell, activate the venv and set `PYTHONPATH` once, then run `python ...` wherever a block says `.venv/bin/python` or `PYTHONPATH=src .venv/bin/python`. Blocks with a loop or a heredoc (`<<'PY'`) need Bash (on Windows: Git Bash).
+
+On Windows, a clone made before `.gitattributes` pinned `manifests/*.json` to LF may still hold CRLF copies, which the report refuses. Restore them once with `rm manifests/*.json` followed by `git checkout -- manifests`.
 
 ```bash
 uv venv --python 3.12
@@ -35,7 +39,7 @@ Both ViReCAX and EMSCAD preparation pipelines are implemented below.
 
 ### ViReCAX original splits (issue #3)
 
-Run from the repository root with Python 3.12:
+Run from the repository root with Python 3.12. Skip the first two commands if you already did **Setup** (`uv venv` fails when `.venv` exists):
 
 ```bash
 uv venv --python 3.12 .venv
@@ -264,7 +268,13 @@ python -m lab03.embed --dataset virecax --backbone distilbert-base-multilingual-
 python -m lab03.embed --dataset emscad  --backbone distilbert-base-multilingual-cased --out cache/
 ```
 
-The cache is large and is not in the repository or the submission zip. Either download `cache/` from the team's private Kaggle Dataset [`dphuoc08/lab03-data`](https://www.kaggle.com/datasets/dphuoc08/lab03-data) (access is granted by the team; it also holds the prepared `data/`), or recompute it with the commands above (`requirements-gpu.txt`). A downloaded cache must match `npy_sha256` in `manifests/cache_<ds>_<backbone>.json`.
+The cache is large and is not in the repository or the submission zip. Either download `cache/` from the team's private Kaggle Dataset [`dphuoc08/lab03-data`](https://www.kaggle.com/datasets/dphuoc08/lab03-data) (access is granted by the team; it also holds the prepared `data/` without test labels), or recompute it with the commands above (`requirements-gpu.txt`). With the [Kaggle CLI](https://github.com/Kaggle/kaggle-api) and an API token, run this from the repository root (inside `code/` for the zip) so that `data/` and `cache/` land there:
+
+```bash
+kaggle datasets download dphuoc08/lab03-data -p . --unzip
+```
+
+A downloaded cache must match `npy_sha256` in `manifests/cache_<ds>_<backbone>.json`.
 
 ## Run one experiment
 
@@ -283,7 +293,7 @@ The `*_dummy` variants use the TF-IDF + SGD stand-in model for CPU smoke tests o
 
 ## Reproducing the results
 
-Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv` and `reports/tables/errors_*.csv`).
+Tables and figures are generated from `runs/` and the inputs below; nothing here trains a model. The default command recomputes the **dev** numbers and keeps the published **test** numbers already in `reports/facts.yaml`; it does not recompute them. The submission zip does **not** contain `runs/` (the checker forbids `*.csv` outside `reports/registry.csv` and `reports/tables/errors_*.csv`).
 
 **What the zip contains (#26, step 2).** Export `code/` from the submission tag. Keep `reports/registry.csv` and the aggregate error-analysis tables `reports/tables/errors_*.csv`. Exclude `runs/`, all PDFs in the code tree, and all other CSVs. The figure sources stay in `code/`.
 
@@ -299,16 +309,16 @@ done < <(git ls-tree -rz --name-only "$ref")
 git archive --format=tar --prefix=code/ "$ref" -- . "${excludes[@]}"
 ```
 
-Run this block with Bash. The eight error-analysis CSVs contain aggregate counts cited in Section V-D. Run `scripts/check_submission.py` on the final zip. Regenerate the remaining tables with `lab03.eval.report` and `lab03.eval.errors`.
+Run this block with Bash. The 16 error-analysis CSVs (8 dev, 8 test) contain aggregate counts cited in Section V-D. Run `scripts/check_submission.py` on the final zip. The other dev tables are regenerated with `lab03.eval.report` and `lab03.eval.errors`. The tag `v1.0-submit` is created at the code freeze; to try the block before that, set `ref=HEAD`.
 
-**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). The team copy is in the Kaggle Dataset `lab03-data`. Unpack it at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use.
+**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). Unpack the compressed `runs/` file at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use. The Kaggle Dataset `lab03-data` holds `data/` and `cache/` only, not `runs/`.
 
 **Other inputs of `lab03.eval.report`.**
 
 - `manifests/virecax.json` and `manifests/emscad.json`: the report refuses a run whose manifest hash differs from the current one.
-- Dev labels: `data/<ds>/dev.parquet`, produced by the data preparation in the **Data** section (ViReCAX needs the authorized copy).
+- Dev labels: `data/<ds>/dev.parquet` of **both** datasets (the report processes every dataset that has runs, so one alone is not enough). They come from the data preparation in the **Data** section (ViReCAX needs the authorized copy) or from `lab03-data`.
 - `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` once #16 adds them (committed, not generated).
-- Test labels `data/<ds>/test_labels.parquet` are read only by the unlock step below.
+- Test labels `data/<ds>/test_labels.parquet` are not needed: they are read only by the team's unlock step below, and `lab03-data` does not contain them.
 
 **If you prepared the data yourself, restore the committed manifests.** The preparation commands rewrite `manifests/<ds>.json` (at least `lab_commit`), so its hash no longer matches the one recorded in the runs and the report refuses them. Restore the original manifests in one of two ways.
 
@@ -351,37 +361,52 @@ Every line of a dataset you report on must say `OK`. `DIFF` means your file is n
 
 ```bash
 python -m lab03.eval.report                                    # dev tables, figures, reports/facts.yaml
-python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --out numbers.json
+python -m lab03.eval.check_numbers --pdf report.pdf --facts reports/facts.yaml --manual reports/facts_manual.yaml --out numbers.json
 python scripts/check_submission.py --zip "[GroupNN].zip" --pdf report.pdf --video demo.mp4 --group-id NN --out check.json
 ```
 
-### Test unlock (only for the runs approved in #16 and #19)
+### Test unlock (internal team procedure, already run)
 
-Do not run these to explore. A dataset is unlocked once; a second unlock needs `--reason` and is recorded in `reports/test_unlock.log`.
+Reproducing from the submission does **not** include this step. The team ran it once per dataset (EMSCAD in PR #125 for #19, ViReCAX in PR #129 for #16); `reports/test_unlock.log` records both, and the published test results come from those runs. Because the log already has a line for each dataset, the commands below are refused without `--reason`, and every new unlock is appended to the log. They are listed for the record. On current `main` the ViReCAX command would also score the 18 ViSoBERT-LSTM runs added by #128; the published test tables correspond to the runs listed in `reports/test_unlock.log`.
 
 ```bash
-python -m lab03.eval.report --unlock-test --dataset emscad     # test numbers for EMSCAD (#19)
-python -m lab03.eval.report --unlock-test --dataset virecax    # at the final freeze (#16)
+python -m lab03.eval.report --unlock-test --dataset emscad     # run once, PR #125 (#19)
+python -m lab03.eval.report --unlock-test --dataset virecax    # run once, PR #129 (#16)
 ```
 | Report item | Command | Output |
 |---|---|---|
 | Main table (offline 20%, offline 100%, S1-S3 x E) | `python -m lab03.eval.report` | `reports/tables/main_<ds>_<split>.{csv,md}` |
 | Paired-bootstrap differences | same command; pairs from `reports/comparisons.yaml` | `reports/tables/<ds>_<split>_comparisons.{csv,md}` |
 | Oracle gap | same command | `reports/tables/diag_<ds>_<split>.{csv,md}` |
-| Table 16 reproduction | same command after the ViReCAX unlock; paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.{csv,md}` |
+| Table 16 reproduction | published test table from the ViReCAX unlock in PR #129 (the default command does not rewrite it); paper numbers from `reports/paper_table16.yaml` | `reports/tables/repro_virecax_test.md` (the CSV copy is in a clone of the repository) |
 | F1-by-version figure (seed 0) | same command | `reports/figures/main_<ds>_<split>_f1_seed0.png` |
 | Claim C1: update time and Macro F1, S2 at E* vs offline 100% | same command (E* chosen on dev; needs the S2 and offline 100% runs) | `reports/tables/c1_<ds>_<split>.{csv,md}` |
 | Claim C2: recall of abnormal posts in the top 10/20/30% of the queue, risk order vs simulated arrival order | same command | `reports/tables/c2_<ds>_<split>.{csv,md}`, `reports/figures/c2_<ds>_<split>.png` |
 | Error analysis: confusion matrices, error types, length groups, masked examples | `python -m lab03.eval.errors --dataset <ds> --config s2@E* --split dev` | `reports/tables/errors_*`, `reports/figures/errors_cm_*.png`; examples stay in `reports/examples_local/` (not packaged) |
-| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand, see `docs/app_e2e_test.md` | reported as `not measured` until the app runs |
+| Claim C3: services, startup time, peak RAM, latency of the app | measured by hand with the real backend on 2026-12-03 (#69); method and tables in section 3 of `docs/app_e2e_test.md` | `reports/app_e2e_c3.json`, section 3 of `docs/app_e2e_test.md` |
 | Every number quoted in the report | `reports/facts.yaml` (generated, never edited) | `reports/facts.yaml` |
 
-The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables appear only after the unlock.
+The one-command rows assume the base evaluation from #5, the final-table code from #16, and the runs of #17, #18, #19 are in the repository. Test-split tables are written only by the unlock step: the default command does not write or recompute them (a clone already has the committed ones; the zip keeps their Markdown copies, the error-analysis CSVs and the numbers in `reports/facts.yaml`).
 
 
 ### Seeds, hardware, run time
 
-Seeds 0, 1, 2 for every configuration. *TODO: hardware (GPU model, CPU, RAM) and wall-clock time per configuration, taken from `runs/*/meta.yaml` after the final runs.*
+Seeds 0, 1, 2 for every configuration.
+
+**Hardware.** All 75 non-dummy runs trained on CPU on Linux x86_64 with Python 3.13.18 and torch 2.11.0+cpu (`runs/*/meta.yaml`). Where `meta.yaml` records the processor, it is an Intel Xeon @ 2.20GHz with 4 CPUs; the other runs do not record it. RAM is not recorded. These times do not include computing the embedding cache (the GPU step in **Data preparation and embedding cache**).
+
+**Training time per run**, in minutes: the sum of `train_sec` over all rows of `versions.csv`, mean over the 3 seeds (evaluation and data loading are not included).
+
+| Configuration (`runs/`) | ViReCAX E=1 | ViReCAX E=5 | EMSCAD E=1 | EMSCAD E=5 |
+|---|---|---|---|---|
+| S1, DistilBERT-CNN | 5.6 | 9.3 | 5.2 | 8.0 |
+| S2, DistilBERT-CNN | 5.5 | 9.0 | 5.4 | 8.4 |
+| S3, DistilBERT-CNN | 6.3 | 12.8 | 7.4 | 13.8 |
+| S1, ViSoBERT-LSTM | 0.3 | 0.4 | - | - |
+| S2, ViSoBERT-LSTM | 0.2 | 0.4 | - | - |
+| S3, ViSoBERT-LSTM | 0.3 | 0.6 | - | - |
+
+Offline 100% (one training run, no E column): 17.4 (ViReCAX) and 15.3 (EMSCAD). The separate timing runs used for claim C1 are listed in the C1 tables, not here.
 
 ## Run the app
 
