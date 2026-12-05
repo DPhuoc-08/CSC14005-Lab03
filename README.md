@@ -6,7 +6,7 @@ Reproduction and improvement of the online-learning strategies (S1, S2, S3) from
 
 Direction: **Option 1, practical application.** We rewrite the stream simulation in plain Python (the original runs on Kafka/MongoDB), reproduce S1–S3 with DistilBERT-CNN, evaluate on a second dataset (EMSCAD), and build a moderation-queue application that ranks incoming posts by risk, takes moderator labels, and updates the model online with S2.
 
-> Status: in progress. Sections marked *TODO* are filled in as the tasks land.
+> Status: submission version. Private download links are not in this repository; they are in `links.txt` of the submission zip.
 
 ## Setup
 
@@ -30,7 +30,7 @@ To compute embeddings locally, also install the GPU dependencies with `uv pip in
 
 | Dataset | Access | Location after preparation |
 |---|---|---|
-| ViReCAX | Not redistributable. Request it from the authors (User Agreement in the original repo). For grading, a copy is shared privately with the teaching assistant: *TODO link* | `data/virecax/` |
+| ViReCAX | Not redistributable. Request it from the authors (User Agreement in the original repo). For grading, a copy is shared privately with the teaching assistant; the link is in `links.txt` of the submission zip. | `data/virecax/` |
 | EMSCAD | Public: [Kaggle (Real / Fake Job Posting Prediction)](https://www.kaggle.com/datasets/shivamb/real-or-fake-fake-jobposting-prediction) · CC0: Public Domain (University of the Aegean, Vidros et al., 2017) | `data/emscad/` |
 
 Test labels are stored separately in `data/<ds>/test_labels.parquet` and are read only by `python -m lab03.eval.report --unlock-test`.
@@ -311,7 +311,7 @@ git archive --format=tar --prefix=code/ "$ref" -- . "${excludes[@]}"
 
 Run this block with Bash. The 16 error-analysis CSVs (8 dev, 8 test) contain aggregate counts cited in Section V-D. Run `scripts/check_submission.py` on the final zip. The other dev tables are regenerated with `lab03.eval.report` and `lab03.eval.errors`. The tag `v1.0-submit` is created at the code freeze; to try the block before that, set `ref=HEAD`.
 
-**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder; the link and the SHA-256 of the file are in `links.txt`, *TODO(#26): fill in after the freeze*). Unpack the compressed `runs/` file at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use. The Kaggle Dataset `lab03-data` holds `data/` and `cache/` only, not `runs/`.
+**Where to get `runs/`.** A clone of the GitHub repository already contains `runs/`. For the submission zip, the final `runs/` directory is one compressed file in the Drive folder shared with the teaching assistant (ViReCAX folder). The link and the SHA-256 of the file are in `links.txt`. Unpack the compressed `runs/` file at the repository root so that `runs/<run_id>/` exists, and compare the SHA-256 before use. The Kaggle Dataset `lab03-data` holds `data/` and `cache/` only, not `runs/`.
 
 **Other inputs of `lab03.eval.report`.**
 
