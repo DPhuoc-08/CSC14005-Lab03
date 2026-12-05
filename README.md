@@ -317,7 +317,7 @@ Run this block with Bash. The 16 error-analysis CSVs (8 dev, 8 test) contain agg
 
 - `manifests/virecax.json` and `manifests/emscad.json`: the report refuses a run whose manifest hash differs from the current one.
 - Dev labels: `data/<ds>/dev.parquet` of **both** datasets (the report processes every dataset that has runs, so one alone is not enough). They come from the data preparation in the **Data** section (ViReCAX needs the authorized copy) or from `lab03-data`.
-- `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` once #16 adds them (committed, not generated).
+- `streams/<ds>_seed{0,1,2}.json` plus `reports/comparisons.yaml` and `reports/paper_table16.yaml` (committed, not generated).
 - Test labels `data/<ds>/test_labels.parquet` are not needed: they are read only by the team's unlock step below, and `lab03-data` does not contain them.
 
 **If you prepared the data yourself, restore the committed manifests.** The preparation commands rewrite `manifests/<ds>.json` (at least `lab_commit`), so its hash no longer matches the one recorded in the runs and the report refuses them. Restore the original manifests in one of two ways.
